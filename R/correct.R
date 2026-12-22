@@ -42,6 +42,14 @@
 
 .noted <- function(x, ...) structure(x, note = paste(...))
 
+# Runs code that resets the random numbers of the session, and puts them back afterwards.
+.keepRandom <- function(run) {
+    old <- get0(".Random.seed", globalenv(), inherits = FALSE)
+    on.exit(if (is.null(old)) suppressWarnings(rm(".Random.seed", envir = globalenv())) else
+        assign(".Random.seed", old, globalenv()))
+    run
+}
+
 # Batch offsets (batches in rows) centred at the sample-weighted mean.
 .offsets <- function(y, batch, cov) {
     base <- .covDesign(cov, nrow(y))
