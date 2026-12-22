@@ -85,4 +85,8 @@ test_that("cells are integrated, or a warning is given", {
     skip_if_not_installed("batchelor")
     pr <- prepareOmics(t(z + 10 + outer(b, rnorm(8, sd = 0.8))), m, "generic")
     expect_gt(median(deepbatch:::.lisi(integrateCells(pr, method = "mnn", components = 5), factor(b))), 1.5)
+    skip_if_not_installed("Seurat")
+    s <- suppressWarnings(integrateCells(pr, method = "seurat", components = 5))
+    expect_identical(rownames(s), colnames(pr))
+    expect_gt(median(deepbatch:::.lisi(s, factor(b))), 1.5)
 })

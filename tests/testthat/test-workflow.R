@@ -53,3 +53,10 @@ test_that("reports are self-contained and escaped", {
     expect_match(txt, "Methods text")
     expect_match(txt, "log2 &lt;scale&gt;", fixed = TRUE)
 })
+
+test_that("auto leaves data alone when there is no batch effect worth removing", {
+    set.seed(4)
+    pick <- replicate(20, S4Vectors::metadata(correctBatch(syntheticOmics(samples = 12, features = 100, shift = 0,
+        drift = 0), protected = "group"))$deepbatch$method)
+    expect_gte(mean(pick == "none"), 0.9)
+})

@@ -7,10 +7,11 @@
 integrateCells(
   x,
   colData = NULL,
-  method = c("harmony", "mnn"),
+  method = c("harmony", "mnn", "seurat"),
   batch = "batch",
   components = 30L,
-  theta = NULL
+  theta = NULL,
+  reduction = c("rpca", "cca")
 )
 }
 \arguments{
@@ -19,13 +20,16 @@ integrateCells(
 
 \item{colData}{Cell metadata when \code{x} is a matrix.}
 
-\item{method}{"harmony" (harmony package) or "mnn" (\code{batchelor::fastMNN()}).}
+\item{method}{"harmony" (harmony package), "mnn" (\code{batchelor::fastMNN()}) or
+"seurat" (\code{Seurat::IntegrateLayers()}).}
 
 \item{batch}{Name of the batch column.}
 
-\item{components}{Number of components for "mnn".}
+\item{components}{Number of components for "mnn" and "seurat".}
 
 \item{theta}{Harmony mixing strength; NULL keeps its default.}
+
+\item{reduction}{Anchor space for "seurat": "rpca" or "cca".}
 }
 \value{
 A matrix with cells in rows and components in columns.

@@ -38,3 +38,11 @@ for (k in c("rnaseq", "scrna", "scatac", "microbiome", "proteomics", "metabolomi
         if (file.exists(fx(f)))
             expect_equal(unname(S4Vectors::metadata(got)$embedding), unname(get(f)), tolerance = 1e-6)
     })
+
+test_that("variable-feature choice matches the Python package", {
+    cnt <- as.matrix(read.csv(fx("prep_counts.csv"), row.names = 1))
+    got <- prepareOmics(t(cnt), obs2, "scrna", components = 5, variableFeatures = 30)
+    expect_identical(rownames(got), readLines(fx("prep_variable.txt")))
+    expect_equal(unname(S4Vectors::metadata(got)$embedding),
+        unname(as.matrix(read.csv(fx("prep_emb_variable.csv"), row.names = 1))), tolerance = 1e-6)
+})

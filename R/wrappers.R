@@ -82,7 +82,29 @@
 }
 
 .countMethods <- c("combat_seq", "ruvseq")
-.integrateMethods <- c("harmony", "mnn")
+.integrateMethods <- c("harmony", "mnn", "seurat")
+
+.seurat <- function(x, batch, components, reduction) {
+    .need("Seurat")
+    m <- SummarizedExperiment::assay(x, 1L)
+    ids <- colnames(m)
+    # Seurat rejects underscores in feature names, which would otherwise be renamed with a warning.
+    dimnames(m) <- list(paste0("f", seq_len(nrow(m))), paste0("c", seq_len(ncol(m))))
+    m <- methods::as(m, "CsparseMatrix")
+    npc <- min(components, dim(m) - 1L)
+    s <- Seurat::CreateSeuratObject(m)
+    s <- Seurat::SetAssayData(s, layer = "data", new.data = m)
+    s[["RNA"]] <- split(s[["RNA"]], f = as.character(batch))
+    Seurat::VariableFeatures(s) <- rownames(m)
+    s <- Seurat::RunPCA(Seurat::ScaleData(s, verbose = FALSE), npcs = npc, verbose = FALSE, approx = npc < min(dim(m)) / 2)
+    f <- if (reduction == "rpca") Seurat::RPCAIntegration else Seurat::CCAIntegration
+    smallest <- min(table(batch))
+    s <- Seurat::IntegrateLayers(s, method = f, orig.reduction = "pca", new.reduction = "corrected", dims = seq_len(npc),
+        k.weight = min(100L, smallest - 1L), verbose = FALSE)
+    out <- Seurat::Embeddings(s, "corrected")[colnames(m), , drop = FALSE]
+    rownames(out) <- ids
+    out
+}
 
 #' Correct raw counts
 #'
@@ -135,9 +157,11 @@ correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"),
 #' @param x Output of [prepareOmics()] for `scrna` or `scatac`. For
 #'   `method = "harmony"`, a cells-by-components matrix also works.
 #' @param colData Cell metadata when `x` is a matrix.
-#' @param method "harmony" (harmony package) or "mnn" (`batchelor::fastMNN()`).
+#' @param method "harmony" (harmony package), "mnn" (`batchelor::fastMNN()`) or
+#'   "seurat" (`Seurat::IntegrateLayers()`).
 #' @param batch Name of the batch column.
-#' @param components Number of components for "mnn".
+#' @param components Number of components for "mnn" and "seurat".
+#' @param reduction Anchor space for "seurat": "rpca" or "cca".
 #' @param theta Harmony mixing strength; NULL keeps its default.
 #' @return A matrix with cells in rows and components in columns.
 #' @examples
@@ -147,9 +171,10 @@ correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"),
 #'     dim(integrateCells(z, data.frame(batch = rep(c("A", "B"), 50))))
 #' }
 #' @export
-integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn"), batch = "batch", components = 30L,
-                           theta = NULL) {
+integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn", "seurat"), batch = "batch",
+                           components = 30L, theta = NULL, reduction = c("rpca", "cca")) {
     method <- match.arg(method)
+    reduction <- match.arg(reduction)
     isSe <- methods::is(x, "SummarizedExperiment")
     if (isSe) colData <- as.data.frame(SummarizedExperiment::colData(x))
     b <- .columns(as.data.frame(colData), batch, character())$batch
@@ -159,6 +184,9 @@ integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn"), batc
         if (is.null(z)) stop("No embedding found; run prepareOmics() with \"scrna\" or \"scatac\" first.")
         if (nrow(z) != length(b)) stop("'x' needs one row per cell.")
         out <- harmony::RunHarmony(z, data.frame(batch = as.character(b)), "batch", theta = theta, verbose = FALSE)
+    } else if (method == "seurat") {
+        if (!isSe) stop("'seurat' needs the output of prepareOmics().")
+        out <- .seurat(x, b, components, reduction)
     } else {
         .need("batchelor")
         .need("SingleCellExperiment")

@@ -72,7 +72,8 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' Correct batch effects
 #'
 #' `method = "auto"` uses linear-model offsets when batch can be estimated with
-#' the protected covariates in the model. When the two are fully confounded it
+#' the protected covariates in the model, unless the estimated shifts are no
+#' larger than their own error; then it leaves the data as they are. When the two are fully confounded it
 #' uses shared reference samples, and stops if there are none.
 #'
 #' Corrected values suit plots, clustering and prediction. For differential
@@ -107,8 +108,14 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
     auto <- method == "auto"
     if (auto) {
         if (design$status != "confounded") {
-            method <- "limma"
-            reason <- "Batch is estimable with the protected covariates in the model."
+            f <- .offsets(y, b, cols$cov)
+            w <- as.vector(table(b)) / length(b)
+            # Subtracting offsets helps only if the true squared shift exceeds the error of its estimate.
+            worth <- sum(w * rowMeans(f$offsets^2)) > 2 * sum(w * f$unit) * mean(f$noise)
+            method <- if (worth) "limma" else "none"
+            reason <- if (worth) "Batch is estimable with the protected covariates in the model." else
+                paste("The estimated batch shifts are no larger than their own error, so correcting would add",
+                    "more noise than it removes.")
         } else if (!is.null(ref) && min(tapply(ref, b, sum)) >= 2L) {
             method <- "ratio"
             reason <- "Batch and biology are confounded, but every batch has shared reference samples."
@@ -117,6 +124,8 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             "analyse each batch separately and combine the results.")
     }
     warn <- design$messages
+    if (auto && method == "none") warn <- c(warn, paste(reason,
+        "Keep batch in the model when testing; choose a method by name to correct anyway."))
     if (auto && !is.null(ref) && order %in% names(d$meta) && is.numeric(d$meta[[order]]) &&
         min(tapply(ifelse(ref, d$meta[[order]], NA), b, function(v) length(unique(v[!is.na(v)])))) >= 4L)
         warn <- c(warn, paste("Shared QC samples and run order are available, so 'qc_drift' may also remove",

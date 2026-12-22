@@ -46,7 +46,8 @@ assay and details in \code{metadata(x)$deepbatch}. For a matrix, a list with
 }
 \description{
 \code{method = "auto"} uses linear-model offsets when batch can be estimated with
-the protected covariates in the model. When the two are fully confounded it
+the protected covariates in the model, unless the estimated shifts are no
+larger than their own error; then it leaves the data as they are. When the two are fully confounded it
 uses shared reference samples, and stops if there are none.
 }
 \details{

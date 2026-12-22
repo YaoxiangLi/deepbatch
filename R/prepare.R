@@ -47,6 +47,27 @@
     st
 }
 
+# Dispersion relative to features of similar mean, ranked inside each batch so that genes that
+# merely differ between batches stay out of the embedding.
+.variable <- function(raw, by, count) {
+    p <- ncol(raw)
+    total <- numeric(p)
+    for (g in unique(by)) {
+        y <- raw[by == g, , drop = FALSE]
+        if (nrow(y) < 3L) next
+        m <- colMeans(y)
+        v <- colSums(sweep(y, 2L, m)^2) / (nrow(y) - 1)
+        disp <- log(pmax(ifelse(m > 0, v / m, 0), 1e-12))
+        bin <- floor((rank(m, ties.method = "first") - 1) * 20 / p)
+        dev <- disp - stats::ave(disp, bin, FUN = stats::median)
+        mad <- stats::ave(abs(dev), bin, FUN = stats::median)
+        z <- ifelse(mad > 0, dev / mad, 0)
+        z[m == 0] <- -Inf
+        total <- total + rank(-round(z, 10))
+    }
+    rank(total, ties.method = "first") <= count
+}
+
 .prepCells <- function(st, type, variableFeatures, components) {
     size <- rowSums(st$y)
     if (type == "scrna") {
@@ -54,16 +75,14 @@
         st$y <- log1p(st$y / size * 1e4)
         st$steps <- c(st$steps, "Natural log of counts per 10,000, plus one.")
         if (ncol(st$y) > variableFeatures) {
-            raw <- expm1(st$y)
-            m <- colMeans(raw)
-            disp <- log(pmax(colSums(sweep(raw, 2L, m)^2) / (nrow(raw) - 1) / m, 1e-12))
-            bin <- cut(rank(m, ties.method = "first"), 20L, labels = FALSE)
-            dev <- disp - stats::ave(disp, bin, FUN = stats::median)
-            z <- dev / stats::ave(abs(dev), bin, FUN = stats::median)
-            z[!is.finite(z)] <- 0
-            st <- .keep(st, rank(-z, ties.method = "first") <= variableFeatures, "Most variable features")
+            by <- if (is.null(st$batch)) rep(1L, nrow(st$y)) else as.character(st$batch)
+            st <- .keep(st, .variable(expm1(st$y), by, variableFeatures),
+                paste0("Most variable features", if (!is.null(st$batch)) " within batches"))
         }
-        score <- .components(.center(st$y), components)
+        z <- .center(st$y)
+        s <- sqrt(colSums(z^2) / (nrow(z) - 1))
+        z <- pmin(pmax(sweep(z, 2L, ifelse(s > 0, s, 1), "/"), -10), 10)
+        score <- .components(.center(z), components)
         prefix <- "PC"
     } else {
         st <- .keep(st, colSums(st$y > 0) >= max(3, 0.005 * nrow(st$y)), "Open in enough cells")
