@@ -52,6 +52,9 @@ warns when the batch shifts look too small to be worth removing. ComBat had
 the lowest error of the established methods in the deepbatch benchmark.
 }
 \details{
+"cycombine" groups cells with random numbers unless you give \code{clusters}. Call
+\code{\link[=set.seed]{set.seed()}} first for a repeatable result.
+
 Corrected values suit plots, clustering and prediction. For differential
 testing, keep the original data and include batch in the model.
 }

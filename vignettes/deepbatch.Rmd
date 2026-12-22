@@ -88,7 +88,7 @@ S4Vectors::metadata(prepared)$steps
 ```
 
 Presets also cover ATAC-seq, scRNA-seq, scATAC-seq, proteomics, metabolomics,
-methylation, microarray and microbiome data. `readMaxQuant()`, `readDiann()` and
+methylation, microarray, microbiome and cytometry data. `readMaxQuant()`, `readDiann()` and
 `readMsdial()` read the usual exports. Use `correctCounts()` when a tool needs
 counts, and `integrateCells()` for single-cell embeddings.
 

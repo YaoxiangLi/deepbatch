@@ -51,9 +51,9 @@ test_that("ComBat applied to new samples matches the Python package, and sva whe
 })
 
 obs2 <- read.csv(fx("prep_obs.csv"), row.names = 1)
-for (k in c("rnaseq", "scrna", "scatac", "microbiome", "proteomics", "metabolomics", "methylation"))
+for (k in c("rnaseq", "scrna", "scatac", "microbiome", "proteomics", "metabolomics", "methylation", "cytometry"))
     test_that(paste(k, "preset matches the Python package"), {
-        src <- if (k %in% c("proteomics", "metabolomics")) "intensity" else if (k == "methylation") "beta" else "counts"
+        src <- if (k %in% c("proteomics", "metabolomics", "cytometry")) "intensity" else if (k == "methylation") "beta" else "counts"
         get <- function(f) as.matrix(read.csv(fx(f), row.names = 1))
         got <- prepareOmics(t(get(paste0("prep_", src, ".csv"))), obs2, k, components = 5)
         expect_equal(t(SummarizedExperiment::assay(got, 1)), get(paste0("prep_out_", k, ".csv")), tolerance = 1e-8)

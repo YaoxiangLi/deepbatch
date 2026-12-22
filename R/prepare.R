@@ -113,6 +113,7 @@
 #' * `methylation`: beta values to M-values.
 #' * `microarray`: log2 when the values are raw.
 #' * `microbiome`: centred log-ratio.
+#' * `cytometry`: inverse hyperbolic sine. Every cell is kept.
 #' * `generic`: used as supplied.
 #'
 #' @inheritParams detectBatch
@@ -125,6 +126,9 @@
 #' @param minCpm Count filter for bulk data.
 #' @param variableFeatures Number of variable genes kept for `scrna`.
 #' @param components Number of components for single-cell embeddings.
+#' @param cofactor For `cytometry`. Values well below it stay on a linear scale,
+#'   larger ones on a log scale. 5 suits mass cytometry, about 150 flow
+#'   cytometry and about 6,000 spectral flow cytometry.
 #' @return A `SummarizedExperiment` with assay `analysis`, an `imputed` assay
 #'   when values were filled in, and `steps` and `embedding` in `metadata()`.
 #' @examples
@@ -134,9 +138,9 @@
 #' S4Vectors::metadata(se)$steps
 #' @export
 prepareOmics <- function(x, colData = NULL, dataType = c("rnaseq", "atac", "scrna", "scatac", "proteomics",
-        "metabolomics", "methylation", "microarray", "microbiome", "generic"), maxMissing = 0.2,
+        "metabolomics", "methylation", "microarray", "microbiome", "cytometry", "generic"), maxMissing = 0.2,
         impute = c("feature_min", "none"), normalize = NULL, minCpm = 1, variableFeatures = 2000L,
-        components = 30L, batch = "batch", assay = 1L) {
+        components = 30L, batch = "batch", assay = 1L, cofactor = 5) {
     type <- match.arg(dataType)
     impute <- match.arg(impute)
     rows <- NULL
@@ -183,6 +187,16 @@ prepareOmics <- function(x, colData = NULL, dataType = c("rnaseq", "atac", "scrn
         y <- log(st$y + 0.5)
         st$y <- y - rowMeans(y)
         st$steps <- c(st$steps, "Centred log-ratio with a pseudocount of 0.5.")
+    } else if (type == "cytometry") {
+        if (!is.numeric(cofactor) || length(cofactor) != 1L || !is.finite(cofactor) || cofactor <= 0)
+            stop("'cofactor' must be a positive number.")
+        largest <- max(st$y)
+        if (largest < 20) stop(sprintf("The largest value is %.3g, so the values seem to be transformed already. ",
+            largest), "Use \"generic\" for them.")
+        st$y <- asinh(st$y / cofactor)
+        st$steps <- sprintf("Inverse hyperbolic sine with cofactor %g.", cofactor)
+        if (largest > 1e5 && cofactor < 50) st$steps <- c(st$steps,
+            "Warning: values this large suggest flow cytometry, where a cofactor of about 150 is usual.")
     } else st$steps <- "Values used as supplied."
     vary <- apply(st$y, 2L, function(v) max(v) > min(v))
     if (!is.null(st$missing)) st$missing <- st$missing[, vary, drop = FALSE]

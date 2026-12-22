@@ -8,7 +8,7 @@ prepareOmics(
   x,
   colData = NULL,
   dataType = c("rnaseq", "atac", "scrna", "scatac", "proteomics", "metabolomics",
-    "methylation", "microarray", "microbiome", "generic"),
+    "methylation", "microarray", "microbiome", "cytometry", "generic"),
   maxMissing = 0.2,
   impute = c("feature_min", "none"),
   normalize = NULL,
@@ -16,7 +16,8 @@ prepareOmics(
   variableFeatures = 2000L,
   components = 30L,
   batch = "batch",
-  assay = 1L
+  assay = 1L,
+  cofactor = 5
 )
 }
 \arguments{
@@ -44,6 +45,10 @@ for proteomics and "none" for metabolomics.}
 \item{batch}{Name of the batch column.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
+
+\item{cofactor}{For \code{cytometry}. Values well below it stay on a linear scale,
+larger ones on a log scale. 5 suits mass cytometry, about 150 flow
+cytometry and about 6,000 spectral flow cytometry.}
 }
 \value{
 A \code{SummarizedExperiment} with assay \code{analysis}, an \code{imputed} assay
@@ -59,6 +64,7 @@ Applies the usual scale for each data type and records every step.
 \item \code{methylation}: beta values to M-values.
 \item \code{microarray}: log2 when the values are raw.
 \item \code{microbiome}: centred log-ratio.
+\item \code{cytometry}: inverse hyperbolic sine. Every cell is kept.
 \item \code{generic}: used as supplied.
 }
 }
