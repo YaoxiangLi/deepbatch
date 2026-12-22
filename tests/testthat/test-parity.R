@@ -69,3 +69,14 @@ test_that("EigenMS and WaveICA match the Python package", {
     expect_equal(got, t(as.matrix(read.csv(fx("correct_waveica.csv"), row.names = 1))), tolerance = 1e-6,
         ignore_attr = TRUE)
 })
+
+test_that("shrink aligns spread as the Python package does", {
+    y <- t(as.matrix(read.csv(fx("wide_x.csv"), row.names = 1)))
+    m <- read.csv(fx("wide_obs.csv"), row.names = 1)
+    m$batch <- as.character(m$batch)
+    got <- correctBatch(y, m, "shrink", protected = "group")$corrected
+    expect_equal(unname(got), unname(t(as.matrix(read.csv(fx("wide_shrink.csv"), row.names = 1)))), tolerance = 1e-6)
+    b <- factor(m$batch, unique(m$batch))
+    shifted <- deepbatch:::.apply(t(y), b, shrunkenOffsets(y, m, protected = "group"))
+    expect_gt(max(abs(got - t(shifted))), 0.1)
+})

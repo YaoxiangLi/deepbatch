@@ -16,7 +16,7 @@
     harman = "Constrained principal-component correction (Harman)",
     sva = "Remove estimated hidden factors (sva)",
     ruvg = "Remove factors estimated from control features",
-    shrink = "Experimental: linear-model offsets shrunk towards zero")
+    shrink = "Experimental: batch shifts and spread, shrunk towards no change")
 
 # Batch offsets (batches in rows) centred at the sample-weighted mean.
 .offsets <- function(y, batch, cov) {
@@ -46,6 +46,40 @@
     f$offsets * k
 }
 
+# Remove shrunken offsets, then align spread where batches clearly differ in it.
+# A batch average or a spread between features within three standard errors of
+# zero is treated as zero. 'at' marks the samples to correct when the values are
+# estimated on the others.
+.shrinkApply <- function(y, batch, cov, at = NULL) {
+    est <- if (is.null(at)) rep(TRUE, nrow(y)) else !at
+    if (is.null(at)) at <- est
+    off <- .shrink(y[est, , drop = FALSE], batch[est], if (!is.null(cov)) cov[est, , drop = FALSE])
+    x <- cbind(.covDesign(cov, nrow(y)), stats::model.matrix(~batch)[, -1L, drop = FALSE])
+    q <- qr(x[est, , drop = FALSE])
+    r <- y - x %*% qr.coef(q, y[est, , drop = FALSE])
+    lev <- rowSums(qr.Q(q)^2)
+    noise <- colSums(r[est, , drop = FALSE]^2) / (sum(est) - ncol(x))
+    ye <- y[est, , drop = FALSE]
+    ok <- noise > .Machine$double.eps * pmax(1, colMeans(.center(ye)^2))
+    out <- .apply(y, batch, off)
+    for (b in levels(batch)) {
+        i <- est & batch == b
+        df <- sum(1 - lev[batch[est] == b])
+        if (df < 3 || sum(ok) < 2L) next
+        v <- log(pmax(colSums(r[i, ok, drop = FALSE]^2) / df / noise[ok], 1e-6)) - (digamma(df / 2) - log(df / 2))
+        err <- trigamma(df / 2)
+        m <- mean(v)
+        s <- mean((v - m)^2)
+        tau <- max(0, s - err)
+        keep <- if (abs(m) <= 3 * sqrt(s / sum(ok))) 0 else m
+        if (tau <= 3 * (tau + err) * sqrt(2 / sum(ok))) tau <- 0
+        v <- keep + tau / (tau + err) * (v - m)
+        j <- at & batch == b
+        out[j, ok] <- out[j, ok] + sweep(r[j, ok, drop = FALSE], 2L, expm1(-v / 2), "*")
+    }
+    out[at, , drop = FALSE]
+}
+
 .apply <- function(y, batch, offsets) y - offsets[as.character(batch), , drop = FALSE]
 
 .refOffsets <- function(y, batch, ref) {
@@ -60,8 +94,9 @@
 #'
 #' Each feature's batch offset is multiplied by `tau2 / (tau2 + error variance)`,
 #' where `tau2` is the spread of true shifts across features, estimated by the
-#' method of moments. Data without a batch effect are left almost unchanged. The
-#' method corrects shifts only and not differences in spread.
+#' method of moments. Data without a batch effect are left almost unchanged.
+#' `correctBatch(method = "shrink")` removes these offsets and also aligns the
+#' spread of batches that clearly differ in it.
 #'
 #' @inheritParams detectBatch
 #' @return A matrix of offsets with batches in rows and features in columns.
@@ -156,7 +191,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             t(limma::removeBatchEffect(d$x, batch = b, design = .covDesign(cols$cov, nrow(y))))
         },
         combat = t(suppressMessages(sva::ComBat(d$x, b, mod = .covDesign(cols$cov, nrow(y))))),
-        shrink = .apply(y, b, .shrink(y, b, cols$cov)),
+        shrink = .shrinkApply(y, b, cols$cov),
         ratio = {
             if (is.null(ref)) stop("'ratio' needs a logical '", reference, "' column marking shared samples.")
             .apply(y, b, .refOffsets(y, b, ref))
@@ -239,11 +274,10 @@ compareMethods <- function(x, colData = NULL, batch = "batch", protected = chara
     sub <- function(v, i) if (is.null(v)) NULL else v[i, , drop = FALSE]
     one <- function(m, tr) {
         te <- !tr
-        off <- switch(m, none = matrix(0, nlevels(b), ncol(y), dimnames = list(levels(b), NULL)),
+        off <- switch(m, shrink = NULL, none = matrix(0, nlevels(b), ncol(y), dimnames = list(levels(b), NULL)),
             limma = .offsets(y[tr, ], b[tr], sub(cols$cov, tr))$offsets,
-            shrink = .shrink(y[tr, ], b[tr], sub(cols$cov, tr)),
             ratio = if (is.null(ref)) stop("No reference samples.") else .refOffsets(y[tr, ], b[tr], ref[tr]))
-        out <- .apply(y[te, ], b[te], off)
+        out <- if (m == "shrink") .shrinkApply(y, b, cols$cov, te) else .apply(y[te, ], b[te], off)
         bio <- if (is.null(grp)) NA_real_ else
             .shares(out, droplevels(grp[te]), data.frame(b = b[te]))[[3L]]
         c(.shares(out, b[te], sub(cols$cov, te))[[3L]], bio)

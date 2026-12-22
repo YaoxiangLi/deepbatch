@@ -30,8 +30,9 @@ A matrix of offsets with batches in rows and features in columns.
 \description{
 Each feature's batch offset is multiplied by \verb{tau2 / (tau2 + error variance)},
 where \code{tau2} is the spread of true shifts across features, estimated by the
-method of moments. Data without a batch effect are left almost unchanged. The
-method corrects shifts only and not differences in spread.
+method of moments. Data without a batch effect are left almost unchanged.
+\code{correctBatch(method = "shrink")} removes these offsets and also aligns the
+spread of batches that clearly differ in it.
 }
 \examples{
 se <- syntheticOmics(features = 60)
