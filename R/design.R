@@ -22,6 +22,14 @@
     list(x = x, meta = colData)
 }
 
+# A logical column, which may also hold 1/0 or the words as text.
+.flags <- function(meta, name) {
+    v <- meta[[name]]
+    out <- if (is.numeric(v) || is.logical(v)) as.logical(v) else as.logical(toupper(as.character(v)))
+    if (anyNA(out)) stop("Column '", name, "' must hold TRUE or FALSE for every sample.")
+    out
+}
+
 .columns <- function(meta, batch, protected) {
     miss <- setdiff(c(batch, protected), names(meta))
     if (length(miss)) stop("Columns not found in the sample data: ", toString(miss), ".")
@@ -90,9 +98,17 @@ checkDesign <- function(colData, batch = "batch", protected = character()) {
     list(status = status, batchSizes = table(b), association = assoc, messages = msg)
 }
 
+# Settings of a correction as text, such as "trees = 200, neighbors = 10".
+.options <- function(id) {
+    f <- c(.corrections, .countCorrections, .integrations)[[id]]$run
+    v <- if (is.function(f)) as.list(formals(f))[-1L]
+    if (length(v)) paste(names(v), vapply(v, deparse1, ""), sep = " = ", collapse = ", ") else ""
+}
+
 #' List detection and correction methods
 #'
 #' The same list ships with the Python package, so availability can be compared.
+#' The column `options` shows the R settings of a correction with their defaults.
 #'
 #' @param task "detect", "correct" or NULL for both.
 #' @param data Data type such as "rnaseq", "atac", "scrna", "scatac",
@@ -107,7 +123,7 @@ listMethods <- function(task = NULL, data = NULL, available = NULL) {
         simplifyDataFrame = FALSE)
     na <- function(v) if (is.null(v)) NA_character_ else v
     out <- do.call(rbind, lapply(raw, function(m) data.frame(id = m$id, title = m$title,
-        task = m$task, data = toString(unlist(m$data)), needs = toString(unlist(m$needs)),
+        task = m$task, data = toString(unlist(m$data)), needs = toString(unlist(m$needs)), options = .options(m$id),
         r = m$r$status, r_package = na(m$r$package), python = m$python$status,
         python_package = na(m$python$package), licence = m$licence, note = m$note)))
     if (!is.null(task)) out <- out[out$task == match.arg(task, c("detect", "correct")), ]

@@ -42,7 +42,7 @@
 #' @export
 batchReport <- function(x, file, colData = NULL, batch = "batch", protected = character(), method = "auto",
                         reference = "reference", order = "order", permutations = 999L,
-                        title = "Batch effect report", raw = NULL, assay = 1L) {
+                        title = "Batch effect report", raw = NULL, ..., assay = 1L) {
     steps <- if (methods::is(x, "SummarizedExperiment")) S4Vectors::metadata(x)$steps
     d <- .input(x, colData, assay)
     m <- d$meta
@@ -52,7 +52,7 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         note <<- c(note, paste(prefix, conditionMessage(e)))
         NULL
     }
-    res <- tryCatch(correctBatch(d$x, m, method, batch, protected, reference, order = order),
+    res <- tryCatch(correctBatch(d$x, m, method, batch, protected, reference, order, ...),
         error = fail("No correction was applied."))
     note <- unique(c(note, res$warnings))
     cmp <- tryCatch(compareMethods(d$x, m, batch, protected, reference), error = fail("Method comparison skipped."))
@@ -95,7 +95,7 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         plotBatchFeatures(d$x, m, NULL, batch, if (length(few) && length(unique(m[[few[1L]]])) <= 8L) few[1L],
             protected, corrected = after), 8.6, if (is.null(after)) 2.8 else 4.8)
     timed <- order %in% names(m) && is.numeric(m[[order]])
-    refs <- if (reference %in% names(m)) sum(as.logical(m[[reference]])) else 0L
+    refs <- if (reference %in% names(m)) sum(.flags(m, reference)) else 0L
     if (timed && refs >= 5L) add("Control chart", paste("Shared reference samples should stay near the centre line.",
         "Steps between batches or slopes within them are technical."),
         plotControlChart(d$x, m, NULL, batch, order, reference, after), 8.6, 4.6)
@@ -116,7 +116,7 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
     pct <- function(v) if (is.na(v)) "n/a" else sprintf("%.1f%%", 100 * max(v, 0))
     p <- val("adaptive", "omnibus_p")
     used <- if (is.null(res)) "None" else res$method
-    desc <- if (is.null(res)) "" else .correctMethods[[res$method]]
+    desc <- if (is.null(res)) "" else if (used == "custom") "User-supplied function" else .corrections[[used]]$title
     nb <- length(unique(m[[batch]]))
     tiles <- rbind(c("Batch effect", if (is.na(p)) "Not tested" else if (p < 0.05) "Detected" else "Not detected",
             if (is.na(p)) "see the notes" else sprintf("permutation p = %.3g", p)),

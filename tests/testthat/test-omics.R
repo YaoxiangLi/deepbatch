@@ -98,6 +98,10 @@ test_that("cells are integrated, or a warning is given", {
     s <- suppressWarnings(integrateCells(pr, method = "seurat", components = 5))
     expect_identical(rownames(s), colnames(pr))
     expect_gt(median(deepbatch:::.lisi(s, factor(b))), 1.5)
+    # Few matching cells used to stop with an error from inside Seurat.
+    few <- prepareOmics(t(z[1:90, ] + 10), m[1:90, , drop = FALSE], "generic")
+    expect_identical(dim(suppressWarnings(integrateCells(few, method = "seurat", components = 5, reduction = "cca"))),
+        c(90L, 5L))
 })
 
 test_that("SERRF and batchCorr remove run-order drift", {

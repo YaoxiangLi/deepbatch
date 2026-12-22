@@ -32,8 +32,8 @@ test_that("feature tests match the Python package", {
 for (m in c("limma", "combat", "ratio", "shrink", "center_mean", "center_median", "zscore", "quantile", "ruvg", "qc_drift"))
     test_that(paste(m, "matches the Python package"), {
         want <- t(as.matrix(read.csv(fx(paste0("correct_", m, ".csv")), row.names = 1)))
-        got <- correctBatch(x, obs, m, protected = if (m == "ruvg") character() else "group",
-            controls = rownames(x)[1:10])$corrected
+        got <- if (m == "ruvg") correctBatch(x, obs, m, controls = rownames(x)[1:10])$corrected else
+            correctBatch(x, obs, m, protected = "group")$corrected
         expect_equal(unname(got), unname(want), tolerance = 1e-4)
     })
 

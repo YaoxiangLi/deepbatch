@@ -240,7 +240,7 @@ plotRunOrder <- function(x, colData = NULL, feature = NULL, batch = "batch", ord
     b <- .columns(d$meta, batch, character())$batch
     if (is.null(feature)) feature <- rownames(d$x)[which.max(.featureF(t(d$x), b, NULL)$partial_r2)]
     if (!feature %in% rownames(d$x)) stop("Unknown feature '", feature, "'.")
-    ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else rep(FALSE, length(b))
+    ref <- if (reference %in% names(d$meta)) .flags(d$meta, reference) else rep(FALSE, length(b))
     o <- data.frame(order = d$meta[[order]], value = d$x[feature, ], batch = b,
         type = factor(ifelse(ref, "Reference / QC", "Study samples"), c("Study samples", "Reference / QC")))
     ggplot2::ggplot(o[order(ref), ], ggplot2::aes(.data$order, .data$value, colour = .data$type, shape = .data$type)) +

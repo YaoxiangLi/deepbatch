@@ -33,7 +33,7 @@
 .reference <- function(meta, reference, least) {
     if (!reference %in% names(meta))
         stop("This plot needs a logical '", reference, "' column marking shared reference samples.")
-    ref <- as.logical(meta[[reference]])
+    ref <- .flags(meta, reference)
     if (sum(ref) < least) stop("This plot needs at least ", least, " reference samples.")
     ref
 }

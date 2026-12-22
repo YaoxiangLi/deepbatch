@@ -19,6 +19,7 @@ A data frame with one row per method.
 }
 \description{
 The same list ships with the Python package, so availability can be compared.
+The column \code{options} shows the R settings of a correction with their defaults.
 }
 \examples{
 head(listMethods("correct", data = "proteomics", available = TRUE))

@@ -9,4 +9,6 @@
 * `correctBatch(method = "shrink")` corrects shifts and spread, and leaves data without a batch effect nearly unchanged (experimental).
 * `correctBatch(method = "auto")` uses ComBat, which had the lowest error of the established methods in a benchmark whose rules were fixed beforehand. It warns when batch shifts are no larger than their own error.
 * `compareMethods()` also scores ComBat on held-out samples.
+* `correctBatch()` and `batchReport()` take the settings of each method, shown by `listMethods()`, and accept your own function as the method.
+* Reference columns may hold TRUE/FALSE, 1/0 or the words as text; anything else is refused.
 * More methods say when their result needs care, for example when QC precision looks better than it is.

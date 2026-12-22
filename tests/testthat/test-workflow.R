@@ -23,9 +23,40 @@ test_that("confounded designs are refused without references", {
 
 test_that("the registry agrees with what runs", {
     t <- listMethods(available = TRUE)
-    expect_setequal(t$id[t$task == "correct"], c(names(deepbatch:::.correctMethods),
-        deepbatch:::.countMethods, deepbatch:::.integrateMethods))
+    expect_setequal(t$id[t$task == "correct"], c(names(deepbatch:::.corrections),
+        names(deepbatch:::.countCorrections), names(deepbatch:::.integrations)))
     expect_setequal(t$id[t$task == "detect"], deepbatch:::.detectAll)
+})
+
+test_that("options reach the method, and unknown ones are refused", {
+    y <- SummarizedExperiment::assay(se, 1)
+    m <- as.data.frame(SummarizedExperiment::colData(se))
+    one <- correctBatch(y, m, "ruvg", controls = rownames(y)[1:9], k = 1)$corrected
+    expect_false(isTRUE(all.equal(one, correctBatch(y, m, "ruvg", controls = rownames(y)[1:9], k = 3)$corrected)))
+    expect_error(correctBatch(y, m, "ruvg", control = "f1"), "no option 'control'. Its options: controls, k")
+    expect_error(correctBatch(y, m, "limma", k = 2), "Its options: none")
+    expect_match(listMethods("correct")$options[listMethods("correct")$id == "serrf"], "trees = 200")
+})
+
+test_that("a user's own correction can be used and reported", {
+    y <- SummarizedExperiment::assay(se, 1)
+    m <- as.data.frame(SummarizedExperiment::colData(se))
+    mine <- function(x, batch, protected) x - ave(x[1, ], batch)[col(x)]
+    r <- correctBatch(y, m, mine, protected = "group")
+    expect_equal(r$corrected, mine(y, m$batch))
+    expect_identical(r$method, "custom")
+    expect_error(correctBatch(y, m, function(x, batch, protected) x[-1, ]), "same features and samples")
+    f <- tempfile(fileext = ".html")
+    batchReport(se, f, protected = "group", method = mine, permutations = 19)
+    expect_match(paste(readLines(f), collapse = ""), "User-supplied function")
+})
+
+test_that("reference flags given as text are understood", {
+    m <- as.data.frame(SummarizedExperiment::colData(se))
+    y <- SummarizedExperiment::assay(se, 1)
+    text <- transform(m, reference = ifelse(reference, "True", "false"))
+    expect_equal(correctBatch(y, text, "ratio")$corrected, correctBatch(y, m, "ratio")$corrected)
+    expect_error(correctBatch(y, transform(m, reference = "QC"), "ratio"), "must hold TRUE or FALSE")
 })
 
 test_that("inputs are validated", {

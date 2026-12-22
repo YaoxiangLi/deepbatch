@@ -12,8 +12,7 @@ correctBatch(
   protected = character(),
   reference = "reference",
   order = "order",
-  controls = NULL,
-  k = 2L,
+  ...,
   assay = 1L
 )
 }
@@ -23,7 +22,9 @@ correctBatch(
 
 \item{colData}{Sample metadata; not needed for a \code{SummarizedExperiment}.}
 
-\item{method}{"auto" or a correction id from \code{\link[=listMethods]{listMethods()}}.}
+\item{method}{"auto", a correction id from \code{\link[=listMethods]{listMethods()}}, or your own
+function of the matrix, the batch factor and the protected covariates that
+returns a corrected matrix.}
 
 \item{batch}{Name of the batch column.}
 
@@ -33,9 +34,8 @@ correctBatch(
 
 \item{order}{Name of the numeric run-order column, used by the QC methods.}
 
-\item{controls}{Control feature names for \code{method = "ruvg"}.}
-
-\item{k}{Number of factors for \code{method = "ruvg"}.}
+\item{...}{Settings of the chosen method, such as \code{controls} and \code{k} for
+"ruvg" or \code{trees} for "serrf". \code{\link[=listMethods]{listMethods()}} shows them.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 }

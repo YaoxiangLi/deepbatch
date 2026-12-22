@@ -16,6 +16,7 @@ batchReport(
   permutations = 999L,
   title = "Batch effect report",
   raw = NULL,
+  ...,
   assay = 1L
 )
 }
@@ -31,7 +32,9 @@ batchReport(
 
 \item{protected}{Names of covariates whose effects must be kept.}
 
-\item{method}{"auto" or a correction id from \code{\link[=listMethods]{listMethods()}}.}
+\item{method}{"auto", a correction id from \code{\link[=listMethods]{listMethods()}}, or your own
+function of the matrix, the batch factor and the protected covariates that
+returns a corrected matrix.}
 
 \item{reference}{Name of a logical column marking shared reference samples.}
 
@@ -42,6 +45,9 @@ batchReport(
 \item{title}{Report title.}
 
 \item{raw}{Optional matrix of the measured values before imputation, for a map of missing values.}
+
+\item{...}{Settings of the chosen method, such as \code{controls} and \code{k} for
+"ruvg" or \code{trees} for "serrf". \code{\link[=listMethods]{listMethods()}} shows them.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 }
