@@ -14,4 +14,5 @@
 * `correctBatch()` and `batchReport()` take the settings of each method, shown by `listMethods()`, and accept your own function as the method.
 * Reference columns may hold TRUE/FALSE, 1/0 or the words as text; anything else is refused.
 * `combat` can adjust to a reference batch, correct shifts only and use nonparametric priors. New: `recombat` for covariates that overlap with each other or with batch, and `longcombat` for repeated samples of the same subjects.
+* `correctCounts(method = "conqur")` for microbiome counts, and `percentile` normalisation for case-control studies.
 * More methods say when their result needs care, for example when QC precision looks better than it is.

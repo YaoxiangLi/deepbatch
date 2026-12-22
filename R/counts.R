@@ -32,22 +32,32 @@
 #' `mmuphin` uses `MMUPHin::adjust_batch()`, which allows for the many zeros in
 #' microbiome counts.
 #'
+#' `conqur` (conditional quantile regression, Ling et al. 2022,
+#' \doi{10.1038/s41467-022-33071-9}) is also for microbiome counts with many
+#' zeros. It moves the whole distribution of each taxon, zeros included, to that
+#' of one batch, so library sizes change too and zeros can become counts. With
+#' protected covariates it needs the quantreg package and can take minutes.
+#'
 #' For differential expression, prefer the original counts with batch or the RUV
 #' factors in the model.
 #'
 #' @inheritParams correctBatch
 #' @param x Matrix of raw counts with features in rows, or a
 #'   `SummarizedExperiment`.
-#' @param method "combat_seq", "ruvseq" or "mmuphin".
+#' @param method "combat_seq", "ruvseq", "mmuphin" or "conqur".
 #' @param ... Settings of the method. "ruvseq" takes `controls` (names of
 #'   features that should not differ between groups), `replicates` (name of a
 #'   column whose equal values mark replicate samples) and `k` (number of factors).
+#'   "conqur" takes `referenceBatch` (the batch that the others are moved to, by
+#'   default the largest) and `quantiles` (number of levels fitted; fewer run
+#'   faster).
 #' @return A matrix of adjusted counts.
 #' @examples
 #' set.seed(1)
 #' counts <- matrix(rnbinom(1200, mu = 50, size = 5), 100)
 #' meta <- data.frame(batch = rep(c("A", "B"), each = 6))
 #' dim(correctCounts(counts, meta))
+#' dim(correctCounts(counts, meta, "conqur", referenceBatch = "A"))
 #' @export
 correctCounts <- function(x, colData = NULL, method = "combat_seq", batch = "batch", protected = character(), ...,
                           assay = 1L) {
@@ -56,5 +66,7 @@ correctCounts <- function(x, colData = NULL, method = "combat_seq", batch = "bat
     .needCounts(t(d$x))
     s <- .study(d, batch, protected)
     if (s$design$status == "confounded") stop("Batch and the protected covariates are fully confounded.")
-    .run(.countCorrections, method, s, ...)
+    out <- .run(.countCorrections, method, s, ...)
+    for (note in attr(out, "note")) warning(note, call. = FALSE)
+    structure(out, note = NULL)
 }

@@ -20,7 +20,7 @@ correctCounts(
 
 \item{colData}{Sample metadata; not needed for a \code{SummarizedExperiment}.}
 
-\item{method}{"combat_seq", "ruvseq" or "mmuphin".}
+\item{method}{"combat_seq", "ruvseq", "mmuphin" or "conqur".}
 
 \item{batch}{Name of the batch column.}
 
@@ -28,7 +28,10 @@ correctCounts(
 
 \item{...}{Settings of the method. "ruvseq" takes \code{controls} (names of
 features that should not differ between groups), \code{replicates} (name of a
-column whose equal values mark replicate samples) and \code{k} (number of factors).}
+column whose equal values mark replicate samples) and \code{k} (number of factors).
+"conqur" takes \code{referenceBatch} (the batch that the others are moved to, by
+default the largest) and \code{quantiles} (number of levels fitted; fewer run
+faster).}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 }
@@ -42,6 +45,12 @@ A matrix of adjusted counts.
 microbiome counts.
 }
 \details{
+\code{conqur} (conditional quantile regression, Ling et al. 2022,
+\doi{10.1038/s41467-022-33071-9}) is also for microbiome counts with many
+zeros. It moves the whole distribution of each taxon, zeros included, to that
+of one batch, so library sizes change too and zeros can become counts. With
+protected covariates it needs the quantreg package and can take minutes.
+
 For differential expression, prefer the original counts with batch or the RUV
 factors in the model.
 }
@@ -50,4 +59,5 @@ set.seed(1)
 counts <- matrix(rnbinom(1200, mu = 50, size = 5), 100)
 meta <- data.frame(batch = rep(c("A", "B"), each = 6))
 dim(correctCounts(counts, meta))
+dim(correctCounts(counts, meta, "conqur", referenceBatch = "A"))
 }
