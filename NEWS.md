@@ -1,5 +1,6 @@
 # deepbatch 0.99.0
 
+* `suggestMethods()` lists the corrections that suit a study and can run now, with the reason and the evidence for each. `citeMethods()` gives references as text or BibTeX, reports cite the methods they used, and `listMethods()` says when each method suits and when to avoid it.
 * `plsda_batch`, `beclear`, `mmuphin` and `signac` through PLSDAbatch, BEclear, MMUPHin and Signac.
 * New detection methods: a classifier tested on unseen samples, hidden factors, jumps along the run order (`changePoints()`), replicate ICC and Quartet-style signal-to-noise.
 * 15 more plots: UMAP, t-SNE and PCoA maps, scree, heatmap, dendrogram, missing values, mean and variance, MA, QQ, forest, single features, control chart, drift, RSD, replicate agreement, and batch removal against biology. The report uses those that fit the data.

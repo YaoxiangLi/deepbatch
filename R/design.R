@@ -98,6 +98,20 @@ checkDesign <- function(colData, batch = "batch", protected = character()) {
     list(status = status, batchSizes = table(b), association = assoc, messages = msg)
 }
 
+.confounded <- paste("Batch and the protected covariates are fully confounded and there are no shared reference",
+    "samples in every batch. No method can separate them. Add bridging samples, or analyse each batch separately and",
+    "combine the results.")
+
+.dataTypes <- c("rnaseq", "scrna", "atac", "scatac", "proteomics", "metabolomics", "methylation", "microarray",
+    "microbiome", "cytometry", "spatial", "imaging")
+
+# The method list and its papers, by id and by DOI.
+.shipped <- function(file) jsonlite::fromJSON(system.file(file, package = "deepbatch"), simplifyDataFrame = FALSE)
+.methodList <- function() {
+    m <- .shipped("methods.json")
+    stats::setNames(m, vapply(m, `[[`, "", "id"))
+}
+
 # Settings of a correction as text, such as "trees = 200, neighbors = 10".
 .options <- function(id) {
     f <- c(.corrections, .countCorrections, .integrations)[[id]]$run
@@ -105,34 +119,69 @@ checkDesign <- function(colData, batch = "batch", protected = character()) {
     if (length(v)) paste(names(v), vapply(v, deparse1, ""), sep = " = ", collapse = ", ") else ""
 }
 
+# The papers behind the given methods, each one once, named by DOI in the order of the methods.
+.papers <- function(ids, as = "text") {
+    doi <- unique(vapply(.methodList()[ids], `[[`, "", "doi"))
+    vapply(.shipped("references.json")[doi[nzchar(doi)]], `[[`, "", as)
+}
+
 #' List detection and correction methods
 #'
 #' The same list ships with the Python package, so availability can be compared.
-#' The column `options` shows the R settings of a correction with their defaults.
+#' The columns `r` and `python` tell how a method runs in each language: "native"
+#' (our own code), "wrapper" (through the package named beside it) or "absent"
+#' (not available in this language). `options` shows the R settings of a
+#' correction with their defaults. `cite` and `doi` name the paper, `use_when`
+#' says when a method suits, and `avoid_when` what it assumes or when it fails.
 #'
 #' @param task "detect", "correct" or NULL for both.
-#' @param data Data type such as "rnaseq", "atac", "scrna", "scatac",
-#'   "proteomics" or "metabolomics".
+#' @param data Data type: "rnaseq", "scrna", "atac", "scatac", "proteomics",
+#'   "metabolomics", "methylation", "microarray", "microbiome", "cytometry",
+#'   "spatial" or "imaging".
 #' @param available TRUE keeps methods that run today from R.
 #' @return A data frame with one row per method.
 #' @examples
 #' head(listMethods("correct", data = "proteomics", available = TRUE))
 #' @export
 listMethods <- function(task = NULL, data = NULL, available = NULL) {
-    raw <- jsonlite::fromJSON(system.file("methods.json", package = "deepbatch"),
-        simplifyDataFrame = FALSE)
     na <- function(v) if (is.null(v)) NA_character_ else v
-    out <- do.call(rbind, lapply(raw, function(m) data.frame(id = m$id, title = m$title,
+    out <- do.call(rbind, lapply(.methodList(), function(m) data.frame(id = m$id, title = m$title,
         task = m$task, data = toString(unlist(m$data)), needs = toString(unlist(m$needs)), options = .options(m$id),
         r = m$r$status, r_package = na(m$r$package), python = m$python$status,
-        python_package = na(m$python$package), licence = m$licence, note = m$note)))
+        python_package = na(m$python$package), licence = m$licence, note = m$note, cite = m$cite, doi = m$doi,
+        use_when = m$use_when, avoid_when = m$avoid_when)))
     if (!is.null(task)) out <- out[out$task == match.arg(task, c("detect", "correct")), ]
     if (!is.null(data)) {
-        types <- strsplit(out$data, ", ")
-        if (!data %in% c(unlist(types))) stop("Unknown data type '", data, "'.")
-        out <- out[vapply(types, function(v) any(c("any", data) %in% v), logical(1)), ]
+        if (!data %in% .dataTypes) stop("Unknown data type '", data, "'. Choose from: ", toString(.dataTypes), ".")
+        out <- out[vapply(strsplit(out$data, ", "), function(v) any(c("any", data) %in% v), logical(1)), ]
     }
-    if (!is.null(available)) out <- out[(out$r != "planned") == available, ]
+    if (!is.null(available)) out <- out[(out$r != "absent") == available, ]
     rownames(out) <- NULL
     out
+}
+
+#' References for the papers behind methods
+#'
+#' A paper shared by several methods is given once, and methods without a paper
+#' are named at the end. The references ship with the package, so no network is
+#' needed.
+#'
+#' @param ids One or more ids from [listMethods()].
+#' @param bibtex TRUE returns BibTeX entries.
+#' @return A character vector with one reference per element. Show it, or save
+#'   it as a .bib file, with `writeLines()`.
+#' @examples
+#' writeLines(citeMethods(c("combat", "limma", "center_mean")))
+#' writeLines(citeMethods("combat", bibtex = TRUE))
+#' @export
+citeMethods <- function(ids, bibtex = FALSE) {
+    ids <- unique(ids)
+    source <- vapply(.methodList(), `[[`, "", "cite")
+    bad <- setdiff(ids, names(source))
+    if (length(bad)) stop("Unknown methods: ", toString(bad), ". listMethods() shows all ids.")
+    plain <- function(from, text) if (any(source[ids] == from))
+        paste0(if (bibtex) "% ", toString(ids[source[ids] == from]), ": ", text)
+    c(unname(.papers(ids, if (bibtex) "bibtex" else "text")),
+        plain("deepbatch", "part of deepbatch itself. Cite the package and its version."),
+        plain("Standard practice", "standard practice, without a paper to cite."))
 }

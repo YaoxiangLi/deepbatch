@@ -9,8 +9,9 @@ listMethods(task = NULL, data = NULL, available = NULL)
 \arguments{
 \item{task}{"detect", "correct" or NULL for both.}
 
-\item{data}{Data type such as "rnaseq", "atac", "scrna", "scatac",
-"proteomics" or "metabolomics".}
+\item{data}{Data type: "rnaseq", "scrna", "atac", "scatac", "proteomics",
+"metabolomics", "methylation", "microarray", "microbiome", "cytometry",
+"spatial" or "imaging".}
 
 \item{available}{TRUE keeps methods that run today from R.}
 }
@@ -19,7 +20,11 @@ A data frame with one row per method.
 }
 \description{
 The same list ships with the Python package, so availability can be compared.
-The column \code{options} shows the R settings of a correction with their defaults.
+The columns \code{r} and \code{python} tell how a method runs in each language: "native"
+(our own code), "wrapper" (through the package named beside it) or "absent"
+(not available in this language). \code{options} shows the R settings of a
+correction with their defaults. \code{cite} and \code{doi} name the paper, \code{use_when}
+says when a method suits, and \code{avoid_when} what it assumes or when it fails.
 }
 \examples{
 head(listMethods("correct", data = "proteomics", available = TRUE))

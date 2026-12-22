@@ -56,8 +56,9 @@ The path, invisibly.
 }
 \description{
 Detects, corrects and compares, then writes one HTML file with the design
-check, figures, warnings, result tables and a methods paragraph. The file has
-no external dependencies. Preparation steps recorded by \code{\link[=prepareOmics]{prepareOmics()}} are included.
+check, figures, warnings, result tables, a methods paragraph and its
+references. The file has no external dependencies. Preparation steps recorded
+by \code{\link[=prepareOmics]{prepareOmics()}} are included.
 }
 \examples{
 set.seed(1)

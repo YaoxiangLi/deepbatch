@@ -33,7 +33,7 @@ adjusted <- correctCounts(counts, meta)       # ComBat-seq or RUVSeq
 ```
 
 `listMethods(available = TRUE)` lists what runs today; the full list also shows
-planned methods. The Python package shares the same method list, and tests hold
-both packages to the same numerical results.
+methods that are not available in R, marked "absent". The Python package shares
+the same method list, and tests hold both packages to the same numerical results.
 
 Licence: Artistic-2.0.

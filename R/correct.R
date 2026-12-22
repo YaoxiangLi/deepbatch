@@ -242,9 +242,7 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
     if (s$design$status == "confounded") {
         if (!is.null(ref) && min(tapply(ref, s$batch, sum)) >= 2L) return(list(method = "ratio",
             reason = "Batch and biology are confounded, but every batch has shared reference samples."))
-        stop("Batch and the protected covariates are fully confounded and there are no shared ",
-            "reference samples in every batch. No method can separate them. Add bridging samples, or ",
-            "analyse each batch separately and combine the results.")
+        stop(.confounded)
     }
     f <- .offsets(s$y, s$batch, s$cov)
     w <- as.vector(table(s$batch)) / length(s$batch)

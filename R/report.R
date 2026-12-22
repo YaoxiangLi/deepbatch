@@ -22,11 +22,20 @@
         paste(rows, collapse = ""), "</table>")
 }
 
+# The papers behind the given methods, as a list with links.
+.references <- function(ids) {
+    papers <- .papers(ids)
+    url <- paste0("https://doi.org/", names(papers))
+    text <- substring(papers, 1L, nchar(papers) - nchar(url))
+    c("<ol>", sprintf("<li>%s<a href=\"%s\">%s</a></li>", .esc(text), .esc(url), .esc(url)), "</ol>")
+}
+
 #' Write a batch-effect report
 #'
 #' Detects, corrects and compares, then writes one HTML file with the design
-#' check, figures, warnings, result tables and a methods paragraph. The file has
-#' no external dependencies. Preparation steps recorded by [prepareOmics()] are included.
+#' check, figures, warnings, result tables, a methods paragraph and its
+#' references. The file has no external dependencies. Preparation steps recorded
+#' by [prepareOmics()] are included.
 #'
 #' @inheritParams correctBatch
 #' @param file Output path ending in `.html`.
@@ -134,12 +143,24 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         "3px solid #f2a600;background:#fff;padding:8px 14px;margin:8px 0}table{border-collapse:collapse;",
         "font-size:13px;width:100%}th,td{text-align:left;padding:5px 10px;border-bottom:1px solid #e7e7e7}",
         ".n{text-align:right}")
-    text <- paste0("Batch effects were assessed with deepbatch ", utils::packageVersion("deepbatch"), " on ",
-        ncol(d$x), " samples, ", nrow(d$x), " features and ", nb, " batches",
-        if (length(protected)) paste0(", protecting ", toString(protected)), ". The adaptive test used ",
-        permutations, " permutations within strata of the protected covariates. ",
-        if (is.null(res)) "No correction was applied." else
-            paste0("Data were corrected with '", used, "' (", desc, "). ", res$reason))
+    known <- .methodList()
+    cited <- vapply(known, function(m) if (nzchar(m$doi)) sub(",.*", "", m$cite) else "", "")
+    named <- function(ids) paste0(vapply(known[ids], `[[`, "", "title"),
+        ifelse(nzchar(cited[ids]), paste0(" (", cited[ids], ")"), ""), collapse = "; ")
+    tested <- unique(found$table$method[found$table$status != "ineligible"])
+    applied <- setdiff(used, c("None", "custom"))
+    compared <- intersect(names(known), cmp$method[!is.na(cmp$batch_left)])
+    text <- paste(c(
+        paste0("Batch effects were assessed with deepbatch ", utils::packageVersion("deepbatch"), " on ", ncol(d$x),
+            " samples, ", nrow(d$x), " features and ", nb, " batches",
+            if (length(protected)) paste0(", protecting ", toString(protected)), "."),
+        paste0("Detection methods: ", named(tested), "."),
+        if (any(c("adaptive", "dispersion") %in% tested)) paste0("The permutation tests used ", permutations,
+            " permutations", if (length(protected)) " within strata of the protected covariates", "."),
+        if (is.null(res)) "No correction was applied." else paste0("Data were corrected with '", used, "' (",
+            paste(c(desc, setdiff(cited[applied], "")), collapse = "; "), "). ", res$reason),
+        if (length(compared))
+            paste0("Corrections compared on samples not used to estimate them: ", named(compared), ".")), collapse = " ")
     out <- c("<!doctype html><html lang=en><head><meta charset=utf-8>",
         "<meta name=viewport content='width=device-width,initial-scale=1'>",
         paste0("<title>", .esc(title), "</title><style>", css, "</style></head><body><main><h1>", .esc(title), "</h1>"),
@@ -152,7 +173,8 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         "<details class=card><summary>All detection results</summary>", .html(found$table), "</details>",
         "<h2>Using the corrected data</h2><p>Corrected values suit plots, clustering and prediction. For",
         "differential testing, use the original data and include batch in the model.</p><h2>Methods text</h2>",
-        paste0("<p>", .esc(text), "</p></main></body></html>"))
+        paste0("<p>", .esc(text), "</p><h2>References</h2>"), .references(c(tested, applied, compared)),
+        "</main></body></html>")
     writeLines(enc2utf8(out), file, useBytes = TRUE)
     invisible(file)
 }
