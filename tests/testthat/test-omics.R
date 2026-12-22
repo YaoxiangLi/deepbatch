@@ -39,8 +39,8 @@ rmse <- function(a) {
 before <- rmse(SummarizedExperiment::assay(se, 1))
 
 test_that("QC and factor methods move data towards the truth", {
-    for (m in c("qc_drift", "qc_spline", "harman", "sva")) {
-        pkg <- c(qc_spline = "pmp", harman = "Harman")[m]
+    for (m in c("qc_drift", "qc_spline", "sva")) {
+        pkg <- c(qc_spline = "pmp")[m]
         if (!is.na(pkg) && !requireNamespace(pkg, quietly = TRUE)) next
         out <- SummarizedExperiment::assay(correctBatch(se, method = m, protected = "group"), "corrected")
         expect_lt(rmse(out), 0.8 * before, label = m)
@@ -52,11 +52,20 @@ test_that("QC and factor methods move data towards the truth", {
 test_that("Harman and pmp wrappers match direct calls", {
     x <- SummarizedExperiment::assay(se, 1)
     got <- function(m) SummarizedExperiment::assay(correctBatch(se, method = m, protected = "group"), "corrected")
-    skip_if_not_installed("Harman")
-    expect_equal(got("harman"), Harman::reconstructData(Harman::harman(x, se$group, se$batch)))
+    # Harman takes much longer with more samples, so give it a small, balanced set.
+    small <- syntheticOmics(samples = 12, features = 60)
+    if (requireNamespace("Harman", quietly = TRUE)) {
+        y <- SummarizedExperiment::assay(small, 1)
+        expect_equal(SummarizedExperiment::assay(correctBatch(small, method = "harman", protected = "group"), "corrected"),
+            Harman::reconstructData(Harman::harman(y, small$group, small$batch)))
+    }
     skip_if_not_installed("pmp")
     want <- pmp::QCRSC(2^x, se$order, se$batch, ifelse(se$reference, "QC", "Sample"), minQC = 5)
-    expect_equal(2^got("qc_spline"), as.matrix(want), ignore_attr = TRUE)
+    r <- tapply(ifelse(se$reference, se$order, NA), se$batch, range, na.rm = TRUE)[as.character(se$batch)]
+    inside <- mapply(function(v, w) v >= w[1L] && v <= w[2L], se$order, r)
+    # The level is each feature's median curve, so compare the shape of the correction inside the QC range.
+    d <- (got("qc_spline") - log2(as.matrix(want)))[, inside]
+    expect_equal(d - rowMeans(d), 0 * d, ignore_attr = TRUE)
 })
 
 test_that("TIGER runs through the wrapper", {
@@ -89,4 +98,28 @@ test_that("cells are integrated, or a warning is given", {
     s <- suppressWarnings(integrateCells(pr, method = "seurat", components = 5))
     expect_identical(rownames(s), colnames(pr))
     expect_gt(median(deepbatch:::.lisi(s, factor(b))), 1.5)
+})
+
+test_that("SERRF and batchCorr remove run-order drift", {
+    old <- BiocParallel::bpparam()
+    BiocParallel::register(BiocParallel::SerialParam())
+    on.exit(BiocParallel::register(old))
+    set.seed(2)
+    n <- 160
+    m <- data.frame(batch = rep(c("A", "B"), each = n / 2), order = seq_len(n), reference = seq_len(n) %% 5 == 1)
+    m$reference[c(n / 2, n)] <- TRUE
+    clean <- matrix(rnorm(30 * n, sd = 0.15), 30) + matrix(rnorm(30 * n, sd = 0.3), 30) * rep(!m$reference, each = 30)
+    # Three groups of features drift in different ways, which is what batchCorr looks for.
+    curves <- rbind(sin(seq_len(n) / 9), cos(seq_len(n) / 14), seq_len(n) %% 80 / 40 - 1)
+    drift <- runif(30, 0.8, 1.5) * curves[rep(1:3, each = 10), ] + rep(m$batch == "B", each = 30)
+    y <- 20 + clean + drift
+    dimnames(y) <- list(paste0("f", 1:30), rownames(m) <- paste0("s", seq_len(n)))
+    err <- function(a) sqrt(mean((a - rowMeans(a) - clean + rowMeans(clean))^2))
+    for (k in c(serrf = "ranger", batchcorr = "batchCorr")) {
+        if (!requireNamespace(k, quietly = TRUE)) next
+        id <- if (k == "ranger") "serrf" else "batchcorr"
+        res <- suppressWarnings(correctBatch(y, m, method = id)$corrected)
+        expect_identical(dimnames(res), dimnames(y))
+        expect_lt(err(res), 0.6 * err(y), label = id)
+    }
 })

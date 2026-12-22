@@ -7,6 +7,8 @@
     quantile = "Quantile normalisation across samples",
     qc_drift = "QC-based local-linear run-order drift correction",
     qc_spline = "QC robust spline correction (pmp)", tiger = "QC-based ensemble learning (TIGERr)",
+    batchcorr = "QC cluster-based drift correction and batch normalisation (batchCorr)",
+    serrf = "QC-based random-forest correction after SERRF",
     harman = "Constrained principal-component correction (Harman)",
     sva = "Remove estimated hidden factors (sva)",
     ruvg = "Remove factors estimated from control features",
@@ -98,7 +100,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
     y <- t(d$x)
     cols <- .columns(d$meta, batch, protected)
     b <- cols$batch
-    if (method %in% c("qc_drift", "qc_spline", "tiger"))
+    if (method %in% c("qc_drift", "qc_spline", "tiger", "batchcorr", "serrf"))
         qc <- .qcCheck(d$meta, reference, order, method)
     design <- checkDesign(d$meta, batch, protected)
     ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else NULL
@@ -157,6 +159,8 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
         qc_drift = .qcDrift(y, b, qc, d$meta[[order]]),
         qc_spline = t(.qcSpline(d$x, b, qc, d$meta[[order]])),
         tiger = t(.tiger(d$x, b, qc, d$meta[[order]])),
+        serrf = .serrf(y, b, qc, d$meta[[order]]),
+        batchcorr = t(.batchCorr(d$x, b, qc, d$meta[[order]])),
         harman = t(.harman(d$x, b, cols$cov)),
         sva = t(.sva(d$x, cols$cov)),
         quantile = t(limma::normalizeQuantiles(d$x)),

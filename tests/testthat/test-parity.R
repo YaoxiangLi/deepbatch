@@ -46,3 +46,11 @@ test_that("variable-feature choice matches the Python package", {
     expect_equal(unname(S4Vectors::metadata(got)$embedding),
         unname(as.matrix(read.csv(fx("prep_emb_variable.csv"), row.names = 1))), tolerance = 1e-6)
 })
+
+test_that("Python's surrogate variables match sva", {
+    z <- t(as.matrix(read.csv(fx("sva_x.csv"), row.names = 1)))
+    m <- read.csv(fx("sva_obs.csv"), row.names = 1, colClasses = "character")
+    set.seed(1)
+    got <- correctBatch(z, m, method = "sva", protected = "group")$corrected
+    expect_equal(got, t(as.matrix(read.csv(fx("correct_sva.csv"), row.names = 1))), tolerance = 1e-4, ignore_attr = TRUE)
+})

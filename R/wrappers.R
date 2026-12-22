@@ -54,9 +54,15 @@
     if (any(tapply(ref, batch, sum) < 5L)) stop("'qc_spline' needs at least five QC samples per batch.")
     o <- base::order(order)
     out <- x
+    # Hold the curve flat beyond the first and last QC sample; extending it can add more error than it removes.
+    for (l in unique(batch)) {
+        i <- batch == l
+        order[i] <- pmin(pmax(order[i], min(order[i & ref])), max(order[i & ref]))
+    }
     # pmp works on positive intensities and on samples in run order.
     out[, o] <- log2(as.matrix(pmp::QCRSC(2^x[, o], order = order[o], batch = as.character(batch)[o],
         classes = ifelse(ref, "QC", "Sample")[o], minQC = 5)))
+    if (anyNA(out) && !anyNA(x)) stop("pmp could not fit a curve for some features; try 'qc_drift'.")
     out
 }
 
@@ -78,6 +84,84 @@
         call. = FALSE)
     out <- log2(t(as.matrix(r[match(d$id, r$id), names(d)[-(1:4)]])))
     dimnames(out) <- dimnames(x)
+    out
+}
+
+# Random-forest QC correction after the SERRF publication: the error of each feature is learned from
+# correlated features and run order in QC samples, and predicted for study samples.
+.serrf <- function(y, batch, ref, order, neighbors = 10L, trees = 200L) {
+    .need("ranger")
+    out <- y
+    target <- colMeans(y[ref, , drop = FALSE])
+    neighbors <- min(neighbors, ncol(y) - 1L)
+    scaled <- function(m) {
+        m <- .center(m)
+        s <- sqrt(colMeans(m^2))
+        sweep(m, 2L, ifelse(s > 0, s, 1), "/")
+    }
+    for (l in levels(batch)) {
+        q <- which(batch == l & ref)
+        s <- which(batch == l & !ref)
+        if (length(q) < 8L) stop("'serrf' needs at least eight QC samples in every batch.")
+        if (length(s) < 3L) stop("'serrf' needs at least three study samples in every batch.")
+        zq <- scaled(y[q, , drop = FALSE])
+        zs <- scaled(y[s, , drop = FALSE])
+        # Neighbours must track the feature in both QC and study samples.
+        shared <- pmin(abs(crossprod(zq)) / length(q), abs(crossprod(zs)) / length(s))
+        diag(shared) <- -1
+        when <- (order - mean(order[q])) / max(sqrt(mean((order[q] - mean(order[q]))^2)), 1e-12)
+        for (j in seq_len(ncol(y))) {
+            top <- base::order(-shared[, j])[seq_len(neighbors)]
+            a <- cbind(zq[, top, drop = FALSE], when[q])
+            b <- cbind(zs[, top, drop = FALSE], when[s])
+            colnames(a) <- colnames(b) <- paste0("v", seq_len(ncol(a)))
+            m <- mean(y[q, j])
+            fit <- ranger::ranger(x = a, y = y[q, j] - m, num.trees = trees, mtry = ncol(a), min.bucket = 3L, seed = 1L)
+            # Out-of-bag predictions keep the precision of the QC samples honest.
+            out[q, j] <- y[q, j] - fit$predictions - m + target[j]
+            out[s, j] <- y[s, j] - stats::predict(fit, b)$predictions - m + target[j]
+        }
+    }
+    out
+}
+
+.batchCorr <- function(x, batch, ref, order) {
+    .need("batchCorr")
+    if (any(tapply(ref, batch, sum) < 5L)) stop("'batchcorr' needs at least five QC samples per batch.")
+    # batchCorr works on intensities, with samples in rows and in run order.
+    o <- base::order(order)
+    y <- t(2^x[, o, drop = FALSE])
+    colnames(y) <- paste0("f", seq_len(ncol(y)))
+    group <- ifelse(ref[o], "QC", "Sample")
+    b <- as.character(batch)[o]
+    if (ncol(y) < 7L) stop("'batchcorr' needs at least seven features to cluster.")
+    # batchCorr loses every cluster model if the first one it tries fails, which flexible models do on
+    # small panels. Starting with the simplest avoids that without leaving any out.
+    shapes <- c("VII", "VVI", "VEI", "VEE", "VEV", "VVE", "VVV")
+    few <- character()
+    for (l in unique(b)) {
+        i <- b == l
+        run <- function(shapes, clusters) {
+            utils::capture.output(fit <- suppressMessages(batchCorr::correctDrift(y[i, , drop = FALSE],
+                injections = order[o][i], sampleGroups = group[i], QCID = "QC", modelNames = shapes,
+                G = clusters, report = FALSE)))
+            fit
+        }
+        # Its default of at least five clusters can be too many for a small panel.
+        fit <- tryCatch(run(shapes, seq(5L, min(35L, ncol(y) - 1L), 10L)), error = function(e) {
+            few <<- c(few, l)
+            tryCatch(run(shapes[1:3], 2:4), error = function(e) stop("batchCorr could not cluster the features in ",
+                "batch ", l, "; the panel may be too small or too uniform. Try 'qc_drift' or 'qc_spline'.",
+                call. = FALSE))
+        })
+        y[i, ] <- fit$TestFeatsCorr[, colnames(y), drop = FALSE]
+    }
+    if (length(few)) warning("batchCorr could not fit five or more feature clusters in batch ", toString(few),
+        ", so two to four were used there.", call. = FALSE)
+    n <- batchCorr::normalizeBatches(peakTableCorr = y, batches = b, sampleGroup = group, refGroup = "QC",
+        population = "Sample")
+    out <- x
+    out[, o] <- log2(t(n$peakTable))
     out
 }
 
