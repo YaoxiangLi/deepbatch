@@ -34,7 +34,7 @@ batchReport(
 
 \item{reference}{Name of a logical column marking shared reference samples.}
 
-\item{order}{Name of the run-order column, if any.}
+\item{order}{Name of the numeric run-order column, used by the QC methods.}
 
 \item{permutations}{Number of permutations.}
 
@@ -48,7 +48,7 @@ The path, invisibly.
 \description{
 Detects, corrects and compares, then writes one HTML file with the design
 check, figures, warnings, result tables and a methods paragraph. The file has
-no external dependencies.
+no external dependencies. Preparation steps recorded by \code{\link[=prepareOmics]{prepareOmics()}} are included.
 }
 \examples{
 set.seed(1)

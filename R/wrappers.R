@@ -1,0 +1,178 @@
+.need <- function(pkg) if (!requireNamespace(pkg, quietly = TRUE))
+    stop("This method needs the '", pkg, "' package: BiocManager::install(\"", pkg, "\").")
+
+.qcCheck <- function(meta, reference, order, method) {
+    miss <- setdiff(c(reference, order), names(meta))
+    if (length(miss)) stop("'", method, "' needs the columns: ", toString(miss), ".")
+    if (!is.numeric(meta[[order]]) || anyNA(meta[[order]])) stop("Run order must be numeric and complete.")
+    as.logical(meta[[reference]])
+}
+
+# Local-linear smoothing of QC samples against run order, clamped outside the QC range.
+.qcDrift <- function(y, batch, ref, order) {
+    m <- t(vapply(levels(batch), function(b) colMeans(y[batch == b & ref, , drop = FALSE]), numeric(ncol(y))))
+    target <- colMeans(m)
+    for (b in levels(batch)) {
+        i <- which(batch == b & ref)
+        if (length(unique(order[i])) < 4L) stop("Need four distinct numeric QC run orders per batch.")
+        g <- sort(unique(order[i]))
+        curve <- rowsum(y[i, , drop = FALSE], order[i]) / as.vector(table(order[i]))
+        k <- max(4L, length(g) %/% 2L + 1L)
+        fit <- t(vapply(g, function(t0) {
+            d <- abs(g - t0)
+            w <- pmax(0, 1 - (d / sort(d)[k])^3)^3
+            stats::lm.wfit(cbind(1, g - t0), curve, w)$coefficients[1L, ]
+        }, numeric(ncol(y))))
+        j <- which(batch == b)
+        t1 <- pmin(pmax(order[j], g[1L]), g[length(g)])
+        lo <- findInterval(t1, g, rightmost.closed = TRUE)
+        w <- (t1 - g[lo]) / (g[lo + 1L] - g[lo])
+        drift <- (1 - w) * fit[lo, , drop = FALSE] + w * fit[lo + 1L, , drop = FALSE]
+        y[j, ] <- y[j, ] - sweep(drift, 2L, target)
+    }
+    y
+}
+
+.sva <- function(x, cov) {
+    if (is.null(cov)) stop("'sva' needs protected covariates, so that biology is not mistaken for a hidden factor.")
+    mod <- .covDesign(cov, ncol(x))
+    n <- sva::num.sv(x, mod)
+    if (n < 1L) return(x)
+    utils::capture.output(s <- sva::sva(x, mod, n.sv = n))
+    limma::removeBatchEffect(x, covariates = s$sv, design = mod)
+}
+
+.harman <- function(x, batch, cov) {
+    .need("Harman")
+    if (is.null(cov)) stop("'harman' needs a protected biological group.")
+    if (nrow(x) < ncol(x)) stop("'harman' needs at least as many features as samples.")
+    Harman::reconstructData(Harman::harman(x, expt = do.call(paste, lapply(cov, as.character)), batch = batch))
+}
+
+.qcSpline <- function(x, batch, ref, order) {
+    .need("pmp")
+    if (any(tapply(ref, batch, sum) < 5L)) stop("'qc_spline' needs at least five QC samples per batch.")
+    o <- base::order(order)
+    out <- x
+    # pmp works on positive intensities and on samples in run order.
+    out[, o] <- log2(as.matrix(pmp::QCRSC(2^x[, o], order = order[o], batch = as.character(batch)[o],
+        classes = ifelse(ref, "QC", "Sample")[o], minQC = 5)))
+    out
+}
+
+.tiger <- function(x, batch, ref, order) {
+    .need("TIGERr")
+    d <- data.frame(id = colnames(x), type = ifelse(ref, "QC", "Sample"), b = as.character(batch), order = order,
+        t(2^x), check.names = FALSE)
+    names(d)[-(1:4)] <- paste0("f", seq_len(nrow(x)))
+    few <- FALSE
+    # The forests repeat one warning per feature when QC samples are few; report it once.
+    utils::capture.output(r <- withCallingHandlers(suppressMessages(TIGERr::run_TIGER(d, d[ref, ], "id", "type",
+        "b", "order", parallel.cores = 1)), warning = function(w) {
+        if (grepl("five or fewer unique values", conditionMessage(w))) {
+            few <<- TRUE
+            invokeRestart("muffleWarning")
+        }
+    }))
+    if (few) warning("TIGER had very few QC samples to learn from in some batches; treat the result with care.",
+        call. = FALSE)
+    out <- log2(t(as.matrix(r[match(d$id, r$id), names(d)[-(1:4)]])))
+    dimnames(out) <- dimnames(x)
+    out
+}
+
+.countMethods <- c("combat_seq", "ruvseq")
+.integrateMethods <- c("harmony", "mnn")
+
+#' Correct raw counts
+#'
+#' `combat_seq` uses `sva::ComBat_seq()`. `ruvseq` uses `RUVSeq::RUVs()` when
+#' `replicates` is given and `RUVSeq::RUVg()` otherwise; both need control genes.
+#'
+#' For differential expression, prefer the original counts with batch or the RUV
+#' factors in the model.
+#'
+#' @inheritParams correctBatch
+#' @param x Matrix of raw counts with features in rows, or a
+#'   `SummarizedExperiment`.
+#' @param method "combat_seq" or "ruvseq".
+#' @param replicates Name of a column whose equal values mark replicate samples.
+#' @return A matrix of adjusted counts.
+#' @examples
+#' set.seed(1)
+#' counts <- matrix(rnbinom(1200, mu = 50, size = 5), 100)
+#' meta <- data.frame(batch = rep(c("A", "B"), each = 6))
+#' dim(correctCounts(counts, meta))
+#' @export
+correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"), batch = "batch",
+                          protected = character(), controls = NULL, replicates = NULL, k = 1L, assay = 1L) {
+    method <- match.arg(method)
+    d <- .input(x, colData, assay)
+    .needCounts(t(d$x))
+    if (method == "ruvseq") {
+        .need("RUVSeq")
+        if (!length(controls) || !all(controls %in% rownames(d$x)))
+            stop("'ruvseq' needs 'controls': names of features that should not differ between groups.")
+        if (is.null(replicates)) return(RUVSeq::RUVg(d$x, controls, k = k)$normalizedCounts)
+        return(RUVSeq::RUVs(d$x, controls, k = k, RUVSeq::makeGroups(.label(d$meta, replicates)))$normalizedCounts)
+    }
+    cols <- .columns(d$meta, batch, protected)
+    if (checkDesign(d$meta, batch, protected)$status == "confounded")
+        stop("Batch and the protected covariates are fully confounded.")
+    mod <- if (is.null(cols$cov)) NULL else .covDesign(cols$cov, ncol(d$x))[, -1L, drop = FALSE]
+    storage.mode(d$x) <- "integer"
+    utils::capture.output(out <- sva::ComBat_seq(d$x, cols$batch, covar_mod = mod))
+    out
+}
+
+#' Integrate single cells across batches
+#'
+#' Returns a corrected embedding for clustering and visualisation, not corrected
+#' expression. A warning is raised when batches still do not mix. That happens
+#' when every cluster holds one batch only, and can mean a failed integration or
+#' a real absence of shared cell types.
+#'
+#' @param x Output of [prepareOmics()] for `scrna` or `scatac`. For
+#'   `method = "harmony"`, a cells-by-components matrix also works.
+#' @param colData Cell metadata when `x` is a matrix.
+#' @param method "harmony" (harmony package) or "mnn" (`batchelor::fastMNN()`).
+#' @param batch Name of the batch column.
+#' @param components Number of components for "mnn".
+#' @param theta Harmony mixing strength; NULL keeps its default.
+#' @return A matrix with cells in rows and components in columns.
+#' @examples
+#' if (requireNamespace("harmony", quietly = TRUE)) {
+#'     set.seed(1)
+#'     z <- matrix(rnorm(600), 100, dimnames = list(paste0("c", 1:100), NULL))
+#'     dim(integrateCells(z, data.frame(batch = rep(c("A", "B"), 50))))
+#' }
+#' @export
+integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn"), batch = "batch", components = 30L,
+                           theta = NULL) {
+    method <- match.arg(method)
+    isSe <- methods::is(x, "SummarizedExperiment")
+    if (isSe) colData <- as.data.frame(SummarizedExperiment::colData(x))
+    b <- .columns(as.data.frame(colData), batch, character())$batch
+    if (method == "harmony") {
+        .need("harmony")
+        z <- if (isSe) S4Vectors::metadata(x)$embedding else x
+        if (is.null(z)) stop("No embedding found; run prepareOmics() with \"scrna\" or \"scatac\" first.")
+        if (nrow(z) != length(b)) stop("'x' needs one row per cell.")
+        out <- harmony::RunHarmony(z, data.frame(batch = as.character(b)), "batch", theta = theta, verbose = FALSE)
+    } else {
+        .need("batchelor")
+        .need("SingleCellExperiment")
+        if (!isSe) stop("'mnn' needs the output of prepareOmics().")
+        m <- SummarizedExperiment::assay(x, 1L)
+        out <- batchelor::fastMNN(m, batch = b, d = min(components, dim(m) - 1L))
+        out <- SingleCellExperiment::reducedDim(out, "corrected")
+    }
+    if (nrow(out) >= 30L) {
+        best <- 1 / sum((table(b) / length(b))^2)
+        mixed <- stats::median(.lisi(out, b))
+        if (mixed < 1 + 0.1 * (best - 1)) warning("Batches remain separated after ", method, " (median LISI ",
+            round(mixed, 2), ", best possible ", round(best, 2), "). Check for shared cell types, or raise 'theta' ",
+            "for Harmony.", call. = FALSE)
+    }
+    out
+}

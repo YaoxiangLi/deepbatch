@@ -5,6 +5,10 @@
     center_mean = "Per-batch mean centring", center_median = "Per-batch median centring",
     zscore = "Per-batch mean and variance alignment",
     quantile = "Quantile normalisation across samples",
+    qc_drift = "QC-based local-linear run-order drift correction",
+    qc_spline = "QC robust spline correction (pmp)", tiger = "QC-based ensemble learning (TIGERr)",
+    harman = "Constrained principal-component correction (Harman)",
+    sva = "Remove estimated hidden factors (sva)",
     ruvg = "Remove factors estimated from control features",
     shrink = "Experimental: linear-model offsets shrunk towards zero")
 
@@ -77,6 +81,7 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' @inheritParams detectBatch
 #' @param method "auto" or a correction id from [listMethods()].
 #' @param reference Name of a logical column marking shared reference samples.
+#' @param order Name of the numeric run-order column, used by the QC methods.
 #' @param controls Control feature names for `method = "ruvg"`.
 #' @param k Number of factors for `method = "ruvg"`.
 #' @return For a `SummarizedExperiment`, the same object with a `corrected`
@@ -87,17 +92,20 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' S4Vectors::metadata(se)$deepbatch$method
 #' @export
 correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", protected = character(),
-                         reference = "reference", controls = NULL, k = 2L, assay = 1L) {
+                         reference = "reference", order = "order", controls = NULL, k = 2L, assay = 1L) {
     d <- .input(x, colData, assay)
     y <- t(d$x)
     cols <- .columns(d$meta, batch, protected)
     b <- cols$batch
+    if (method %in% c("qc_drift", "qc_spline", "tiger"))
+        qc <- .qcCheck(d$meta, reference, order, method)
     design <- checkDesign(d$meta, batch, protected)
     ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else NULL
     reason <- "Chosen by the user."
     if (!method %in% c("auto", names(.correctMethods)))
         stop("Unknown method '", method, "'. Choose from: ", toString(c("auto", names(.correctMethods))), ".")
-    if (method == "auto") {
+    auto <- method == "auto"
+    if (auto) {
         if (design$status != "confounded") {
             method <- "limma"
             reason <- "Batch is estimable with the protected covariates in the model."
@@ -109,6 +117,10 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             "analyse each batch separately and combine the results.")
     }
     warn <- design$messages
+    if (auto && !is.null(ref) && order %in% names(d$meta) && is.numeric(d$meta[[order]]) &&
+        min(tapply(ifelse(ref, d$meta[[order]], NA), b, function(v) length(unique(v[!is.na(v)])))) >= 4L)
+        warn <- c(warn, paste("Shared QC samples and run order are available, so 'qc_drift' may also remove",
+            "drift within batches; compare the two."))
     if (method %in% c("center_mean", "center_median", "zscore")) {
         if (design$status == "confounded") stop("'", method, "' would remove the biology here: ",
             "batch and protected covariates are confounded.")
@@ -133,6 +145,11 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             .apply(y, b, sweep(off, 2L, apply(y, 2L, f)))
         },
         zscore = .zscore(y, b),
+        qc_drift = .qcDrift(y, b, qc, d$meta[[order]]),
+        qc_spline = t(.qcSpline(d$x, b, qc, d$meta[[order]])),
+        tiger = t(.tiger(d$x, b, qc, d$meta[[order]])),
+        harman = t(.harman(d$x, b, cols$cov)),
+        sva = t(.sva(d$x, cols$cov)),
         quantile = t(limma::normalizeQuantiles(d$x)),
         ruvg = {
             if (!length(controls) || !all(controls %in% colnames(y)))

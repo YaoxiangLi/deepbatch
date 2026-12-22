@@ -26,12 +26,11 @@
 #'
 #' Detects, corrects and compares, then writes one HTML file with the design
 #' check, figures, warnings, result tables and a methods paragraph. The file has
-#' no external dependencies.
+#' no external dependencies. Preparation steps recorded by [prepareOmics()] are included.
 #'
 #' @inheritParams correctBatch
 #' @param file Output path ending in `.html`.
 #' @param permutations Number of permutations.
-#' @param order Name of the run-order column, if any.
 #' @param title Report title.
 #' @return The path, invisibly.
 #' @examples
@@ -43,6 +42,7 @@
 batchReport <- function(x, file, colData = NULL, batch = "batch", protected = character(), method = "auto",
                         reference = "reference", order = "order", permutations = 999L,
                         title = "Batch effect report", assay = 1L) {
+    steps <- if (methods::is(x, "SummarizedExperiment")) S4Vectors::metadata(x)$steps
     d <- .input(x, colData, assay)
     m <- d$meta
     found <- detectBatch(d$x, m, batch, protected, permutations = permutations)
@@ -120,7 +120,8 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         paste0("<title>", .esc(title), "</title><style>", css, "</style></head><body><main><h1>", .esc(title), "</h1>"),
         "<div class=tiles>", sprintf("<div class=tile><span>%s</span><b>%s</b><span>%s</span></div>",
             .esc(tiles[, 1L]), .esc(tiles[, 2L]), .esc(tiles[, 3L])), "</div>",
-        if (length(note)) sprintf("<div class=note>%s</div>", .esc(note)), figs,
+        if (length(note)) sprintf("<div class=note>%s</div>", .esc(note)),
+        if (length(steps)) c("<h2>Data preparation</h2><ol>", sprintf("<li>%s</li>", .esc(steps)), "</ol>"), figs,
         if (!is.null(cmp)) paste0("<details class=card><summary>Method comparison values</summary>", .html(cmp),
             "</details>"),
         "<details class=card><summary>All detection results</summary>", .html(found$table), "</details>",

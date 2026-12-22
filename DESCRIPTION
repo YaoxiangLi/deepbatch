@@ -14,7 +14,8 @@ Encoding: UTF-8
 Depends: R (>= 4.5.0)
 Imports: ggplot2, jsonlite, limma, methods, S4Vectors, stats,
     SummarizedExperiment, sva, tools, utils
-Suggests: BiocStyle, knitr, rmarkdown, testthat (>= 3.0.0)
+Suggests: batchelor, BiocStyle, Harman, harmony, knitr, pmp, rmarkdown,
+    RUVSeq, SingleCellExperiment, testthat (>= 3.0.0), TIGERr
 VignetteBuilder: knitr
 biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,
     Visualization, RNASeq, SingleCell, ATACSeq, Proteomics, Metabolomics,

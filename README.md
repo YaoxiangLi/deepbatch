@@ -13,6 +13,17 @@ plotBatchPCA(se)
 batchReport(se, "report.html", protected = "group")
 ```
 
+From raw data, start with the preset for your field:
+
+```r
+se <- readMaxQuant("proteinGroups.txt")     # also readDiann(), readMsdial(), readOmicsTable()
+colData(se)$batch <- batch
+se <- prepareOmics(se, dataType = "proteomics")
+cells <- prepareOmics(counts, meta, "scrna")  # or "scatac"
+embedding <- integrateCells(cells)
+adjusted <- correctCounts(counts, meta)       # ComBat-seq or RUVSeq
+```
+
 `listMethods(available = TRUE)` lists what runs today; the full list also shows
 planned methods. The Python package shares the same method list, and tests hold
 both packages to the same numerical results.

@@ -11,6 +11,7 @@ correctBatch(
   batch = "batch",
   protected = character(),
   reference = "reference",
+  order = "order",
   controls = NULL,
   k = 2L,
   assay = 1L
@@ -29,6 +30,8 @@ correctBatch(
 \item{protected}{Names of covariates whose effects must be kept.}
 
 \item{reference}{Name of a logical column marking shared reference samples.}
+
+\item{order}{Name of the numeric run-order column, used by the QC methods.}
 
 \item{controls}{Control feature names for \code{method = "ruvg"}.}
 

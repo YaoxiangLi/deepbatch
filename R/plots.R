@@ -51,7 +51,6 @@
 #' @param by Column used for colour.
 #' @param covariate Covariate to tabulate against batch.
 #' @param feature Feature name; the default is the one most affected by batch.
-#' @param order Name of the run-order column.
 #' @param comparison Output of [compareMethods()].
 #' @return A `ggplot` object.
 #' @examples

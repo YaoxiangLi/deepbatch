@@ -88,7 +88,7 @@ plotMethodComparison(comparison)
 
 \item{feature}{Feature name; the default is the one most affected by batch.}
 
-\item{order}{Name of the run-order column.}
+\item{order}{Name of the numeric run-order column, used by the QC methods.}
 
 \item{reference}{Name of a logical column marking shared reference samples.}
 

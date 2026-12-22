@@ -19,10 +19,22 @@ test_that("feature tests match the Python package", {
     expect_equal(got$bh_q, want$bh_q, tolerance = 1e-6)
 })
 
-for (m in c("limma", "combat", "ratio", "shrink", "center_mean", "center_median", "zscore", "quantile", "ruvg"))
+for (m in c("limma", "combat", "ratio", "shrink", "center_mean", "center_median", "zscore", "quantile", "ruvg", "qc_drift"))
     test_that(paste(m, "matches the Python package"), {
         want <- t(as.matrix(read.csv(fx(paste0("correct_", m, ".csv")), row.names = 1)))
         got <- correctBatch(x, obs, m, protected = if (m == "ruvg") character() else "group",
             controls = rownames(x)[1:10])$corrected
         expect_equal(unname(got), unname(want), tolerance = 1e-4)
+    })
+
+obs2 <- read.csv(fx("prep_obs.csv"), row.names = 1)
+for (k in c("rnaseq", "scrna", "scatac", "microbiome", "proteomics", "metabolomics", "methylation"))
+    test_that(paste(k, "preset matches the Python package"), {
+        src <- if (k %in% c("proteomics", "metabolomics")) "intensity" else if (k == "methylation") "beta" else "counts"
+        get <- function(f) as.matrix(read.csv(fx(f), row.names = 1))
+        got <- prepareOmics(t(get(paste0("prep_", src, ".csv"))), obs2, k, components = 5)
+        expect_equal(t(SummarizedExperiment::assay(got, 1)), get(paste0("prep_out_", k, ".csv")), tolerance = 1e-8)
+        f <- paste0("prep_emb_", k, ".csv")
+        if (file.exists(fx(f)))
+            expect_equal(unname(S4Vectors::metadata(got)$embedding), unname(get(f)), tolerance = 1e-6)
     })

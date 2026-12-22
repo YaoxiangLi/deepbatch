@@ -23,7 +23,8 @@ test_that("confounded designs are refused without references", {
 
 test_that("the registry agrees with what runs", {
     t <- listMethods(available = TRUE)
-    expect_setequal(t$id[t$task == "correct"], names(deepbatch:::.correctMethods))
+    expect_setequal(t$id[t$task == "correct"], c(names(deepbatch:::.correctMethods),
+        deepbatch:::.countMethods, deepbatch:::.integrateMethods))
     expect_setequal(t$id[t$task == "detect"], deepbatch:::.detectAll)
 })
 
@@ -45,8 +46,10 @@ test_that("sample order in the metadata does not matter", {
 
 test_that("reports are self-contained and escaped", {
     f <- tempfile(fileext = ".html")
+    S4Vectors::metadata(se)$steps <- "log2 <scale>"
     batchReport(se, f, protected = "group", permutations = 19, title = "<script>x</script>")
     txt <- paste(readLines(f), collapse = "")
     expect_false(grepl("<script|skipped|src=\"http", txt))
     expect_match(txt, "Methods text")
+    expect_match(txt, "log2 &lt;scale&gt;", fixed = TRUE)
 })
