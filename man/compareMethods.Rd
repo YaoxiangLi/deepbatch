@@ -10,7 +10,7 @@ compareMethods(
   batch = "batch",
   protected = character(),
   reference = "reference",
-  methods = c("none", "limma", "shrink", "ratio"),
+  methods = c("none", "limma", "shrink", "combat", "ratio"),
   repeats = 5L,
   assay = 1L
 )
@@ -27,7 +27,7 @@ compareMethods(
 
 \item{reference}{Name of a logical column marking shared reference samples.}
 
-\item{methods}{Any of "none", "limma", "shrink" and "ratio".}
+\item{methods}{Any of "none", "limma", "shrink", "combat" and "ratio".}
 
 \item{repeats}{Number of random splits; each is used in both directions.}
 

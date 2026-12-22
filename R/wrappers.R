@@ -37,9 +37,10 @@
     if (is.null(cov)) stop("'sva' needs protected covariates, so that biology is not mistaken for a hidden factor.")
     mod <- .covDesign(cov, ncol(x))
     n <- sva::num.sv(x, mod)
-    if (n < 1L) return(x)
+    if (n < 1L) return(structure(x, note = "No hidden factors were found, so the data are unchanged."))
     utils::capture.output(s <- sva::sva(x, mod, n.sv = n))
-    limma::removeBatchEffect(x, covariates = s$sv, design = mod)
+    structure(limma::removeBatchEffect(x, covariates = s$sv, design = mod),
+        note = sprintf("Removed %d estimated hidden factor%s.", n, if (n > 1L) "s" else ""))
 }
 
 .harman <- function(x, batch, cov) {
@@ -195,10 +196,12 @@
     higher <- numeric(length(seen))
     for (i in seq_len(permutations)) higher <- higher + (share(apply(res, 2L, sample)) > seen)
     k <- sum(cummax(higher / permutations) <= 0.05)
-    if (k == 0L) return(y)
+    if (k == 0L) return(structure(y, note = "No significant trends were found, so the data are unchanged."))
     if (k >= nrow(y) - ncol(mod)) stop("'eigenms' found too many trends for this number of samples.")
     u <- svd(res, k, 0L)$u
-    y - u %*% crossprod(u, res)
+    structure(y - u %*% crossprod(u, res), note = sprintf(paste("Removed %d trend%s. Tests between groups on these",
+        "values will look too significant, because the trends were estimated from the same data."), k,
+        if (k > 1L) "s" else ""))
 }
 
 # Orthogonal W making every W M W' as diagonal as possible, by Jacobi rotations. m is k x k x matrices.

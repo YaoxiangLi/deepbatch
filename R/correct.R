@@ -82,6 +82,63 @@
     out[at, , drop = FALSE]
 }
 
+# Features that vary within every batch. ComBat leaves the others as they are.
+.varied <- function(y, batch) {
+    v <- vapply(levels(batch), function(l) {
+        m <- y[batch == l, , drop = FALSE]
+        colSums(m != rep(m[1L, ], each = nrow(m))) > 0
+    }, logical(ncol(y)))
+    rowSums(matrix(v, ncol(y))) == nlevels(batch)
+}
+
+# ComBat estimates spread, so it needs two samples per batch and two such features.
+.combatReady <- function(y, batch) min(table(batch)) >= 2L && sum(.varied(y, batch)) >= 2L
+
+.combat <- function(x, batch, cov) {
+    utils::capture.output(out <- suppressMessages(sva::ComBat(x, batch, mod = .covDesign(cov, ncol(x)))))
+    out
+}
+
+# ComBat estimated on the samples outside 'at' and applied to those in it, which sva::ComBat() cannot do.
+.combatApply <- function(y, batch, cov, at) {
+    est <- !at
+    z <- outer(as.integer(batch), seq_len(nlevels(batch)), "==") + 0
+    x <- cbind(z, .covDesign(cov, nrow(y))[, -1L, drop = FALSE])
+    own <- seq_len(ncol(z))
+    q <- qr(x[est, , drop = FALSE])
+    if (q$rank < ncol(x) || !.combatReady(y[est, , drop = FALSE], batch[est]))
+        stop("ComBat needs two samples and varying features in every batch, and an identifiable design.")
+    coef <- qr.coef(q, y[est, , drop = FALSE])
+    sd <- sqrt(colMeans(qr.resid(q, y[est, , drop = FALSE])^2))
+    keep <- sd > 0 & .varied(y[est, , drop = FALSE], batch[est])
+    base <- rep(colSums(coef[own, , drop = FALSE] * colSums(z[est, ])) / sum(est), each = nrow(y)) +
+        x[, -own, drop = FALSE] %*% coef[-own, , drop = FALSE]
+    s <- sweep(y - base, 2L, sd, "/")[, keep, drop = FALSE]
+    out <- y
+    for (l in levels(batch)) {
+        rows <- s[est & batch == l, , drop = FALSE]
+        n <- nrow(rows)
+        g <- colMeans(rows)
+        d <- colSums(.center(rows)^2) / (n - 1)
+        a <- 2 + mean(d)^2 / stats::var(d)
+        b <- mean(d) * (a - 1)
+        shift <- g
+        spread <- d
+        for (i in seq_len(1000L)) {
+            new <- (stats::var(g) * n * g + spread * mean(g)) / (stats::var(g) * n + spread)
+            newer <- (0.5 * colSums(sweep(rows, 2L, new)^2) + b) / (n / 2 + a - 1)
+            change <- max(abs(new - shift) / pmax(abs(shift), 1e-12), abs(newer - spread) / pmax(spread, 1e-12))
+            shift <- new
+            spread <- newer
+            if (change < 1e-5) break
+        }
+        j <- at & batch == l
+        out[j, keep] <- sweep(sweep(s[j, , drop = FALSE], 2L, shift), 2L, sd[keep] / sqrt(spread), "*") +
+            base[j, keep, drop = FALSE]
+    }
+    out[at, , drop = FALSE]
+}
+
 .apply <- function(y, batch, offsets) y - offsets[as.character(batch), , drop = FALSE]
 
 .refOffsets <- function(y, batch, ref) {
@@ -114,10 +171,11 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 
 #' Correct batch effects
 #'
-#' `method = "auto"` uses linear-model offsets when batch can be estimated with
-#' the protected covariates in the model, unless the estimated shifts are no
-#' larger than their own error; then it leaves the data as they are. When the two are fully confounded it
-#' uses shared reference samples, and stops if there are none.
+#' `method = "auto"` uses ComBat when batch can be separated from the protected
+#' covariates, or "limma" if a batch has a single sample. When the two are fully
+#' confounded it uses shared reference samples, and stops if there are none. It
+#' warns when the batch shifts look too small to be worth removing. ComBat had
+#' the lowest error of the established methods in the deepbatch benchmark.
 #'
 #' Corrected values suit plots, clustering and prediction. For differential
 #' testing, keep the original data and include batch in the model.
@@ -156,16 +214,22 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
     if (!method %in% c("auto", names(.correctMethods)))
         stop("Unknown method '", method, "'. Choose from: ", toString(c("auto", names(.correctMethods))), ".")
     auto <- method == "auto"
+    note <- NULL
     if (auto) {
         if (design$status != "confounded") {
             f <- .offsets(y, b, cols$cov)
             w <- as.vector(table(b)) / length(b)
             # Subtracting offsets helps only if the true squared shift exceeds the error of its estimate.
-            worth <- sum(w * rowMeans(f$offsets^2)) > 2 * sum(w * f$unit) * mean(f$noise)
-            method <- if (worth) "limma" else "none"
-            reason <- if (worth) "Batch is estimable with the protected covariates in the model." else
-                paste("The estimated batch shifts are no larger than their own error, so correcting would add",
-                    "more noise than it removes.")
+            if (sum(w * rowMeans(f$offsets^2)) <= 2 * sum(w * f$unit) * mean(f$noise))
+                note <- paste("The estimated batch shifts are no larger than their own error, so correcting may add",
+                    "more noise than it removes. Compare the result with method = \"none\". If samples differ in",
+                    "known ways, such as material or tissue, protect those columns too: undeclared differences",
+                    "count as noise and can hide a batch effect.")
+            method <- if (.combatReady(y, b)) "combat" else "limma"
+            reason <- if (method == "combat") paste("Batch can be separated from the protected covariates, and",
+                "ComBat had the lowest error of the established methods in the deepbatch benchmark.") else
+                paste("Batch can be separated from the protected covariates. ComBat, the usual choice, needs two",
+                    "samples in every batch and two features that vary within every batch.")
         } else if (!is.null(ref) && min(tapply(ref, b, sum)) >= 2L) {
             method <- "ratio"
             reason <- "Batch and biology are confounded, but every batch has shared reference samples."
@@ -176,8 +240,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
     warn <- design$messages
     if (method == "beclear" && length(protected)) warn <- c(warn, paste("'beclear' cannot protect covariates;",
         "check that groups are spread evenly over batches."))
-    if (auto && method == "none") warn <- c(warn, paste(reason,
-        "Keep batch in the model when testing; choose a method by name to correct anyway."))
+    warn <- c(warn, note)
     if (auto && !is.null(ref) && order %in% names(d$meta) && is.numeric(d$meta[[order]]) &&
         min(tapply(ifelse(ref, d$meta[[order]], NA), b, function(v) length(unique(v[!is.na(v)])))) >= 4L)
         warn <- c(warn, paste("Shared QC samples and run order are available, so 'qc_drift' may also remove",
@@ -194,7 +257,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             if (design$status == "confounded") stop("Batch is not estimable in this design.")
             t(limma::removeBatchEffect(d$x, batch = b, design = .covDesign(cols$cov, nrow(y))))
         },
-        combat = t(suppressMessages(sva::ComBat(d$x, b, mod = .covDesign(cols$cov, nrow(y))))),
+        combat = t(.combat(d$x, b, cols$cov)),
         shrink = .shrinkApply(y, b, cols$cov),
         ratio = {
             if (is.null(ref)) stop("'ratio' needs a logical '", reference, "' column marking shared samples.")
@@ -227,8 +290,16 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             w <- s$u[, seq_len(min(k, sum(s$d > s$d[1L] * 1e-10))), drop = FALSE]
             y - w %*% crossprod(w, .center(y))
         })
-    out <- t(out)
-    dimnames(out) <- dimnames(d$x)
+    warn <- c(warn, attr(out, "note"), switch(method,
+        qc_drift = , qc_spline = , tiger = , batchcorr =
+            "The curves were fitted to the QC samples, so QC precision looks better than it is.",
+        ratio = "The offsets come from the reference samples, so their agreement looks better than it is.",
+        serrf = "QC samples were corrected out of sample, so their precision is not overstated.",
+        qc_rfsc = "QC-RFSC learns one curve over the whole run and does not use the batch labels.",
+        quantile = "Quantile normalisation aligns whole samples and may leave feature-level batch effects.",
+        waveica = if (!length(protected)) paste("Without protected covariates, 'waveica' may remove biology that is",
+            "unevenly spread over batches.")))
+    out <- matrix(t(out), nrow(d$x), dimnames = dimnames(d$x))
     info <- list(method = method, reason = reason, design = design, warnings = warn)
     if (methods::is(x, "SummarizedExperiment")) {
         SummarizedExperiment::assay(x, "corrected", withDimnames = FALSE) <- out
@@ -255,7 +326,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
 #' In-sample scores would make any linear correction look perfect.
 #'
 #' @inheritParams correctBatch
-#' @param methods Any of "none", "limma", "shrink" and "ratio".
+#' @param methods Any of "none", "limma", "shrink", "combat" and "ratio".
 #' @param repeats Number of random splits; each is used in both directions.
 #' @return A data frame ordered by rank. `batch_left` is the adjusted share of
 #'   variation still explained by batch (0 is ideal), and `biology_kept` the
@@ -265,7 +336,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
 #' compareMethods(syntheticOmics(features = 60), protected = "group", repeats = 2)
 #' @export
 compareMethods <- function(x, colData = NULL, batch = "batch", protected = character(),
-                           reference = "reference", methods = c("none", "limma", "shrink", "ratio"),
+                           reference = "reference", methods = c("none", "limma", "shrink", "combat", "ratio"),
                            repeats = 5L, assay = 1L) {
     methods <- match.arg(methods, several.ok = TRUE)
     d <- .input(x, colData, assay)
@@ -280,10 +351,11 @@ compareMethods <- function(x, colData = NULL, batch = "batch", protected = chara
     sub <- function(v, i) if (is.null(v)) NULL else v[i, , drop = FALSE]
     one <- function(m, tr) {
         te <- !tr
-        off <- switch(m, shrink = NULL, none = matrix(0, nlevels(b), ncol(y), dimnames = list(levels(b), NULL)),
+        off <- switch(m, shrink = , combat = NULL, none = matrix(0, nlevels(b), ncol(y), dimnames = list(levels(b), NULL)),
             limma = .offsets(y[tr, ], b[tr], sub(cols$cov, tr))$offsets,
             ratio = if (is.null(ref)) stop("No reference samples.") else .refOffsets(y[tr, ], b[tr], ref[tr]))
-        out <- if (m == "shrink") .shrinkApply(y, b, cols$cov, te) else .apply(y[te, ], b[te], off)
+        out <- switch(m, shrink = .shrinkApply(y, b, cols$cov, te), combat = .combatApply(y, b, cols$cov, te),
+            .apply(y[te, ], b[te], off))
         bio <- if (is.null(grp)) NA_real_ else
             .shares(out, droplevels(grp[te]), data.frame(b = b[te]))[[3L]]
         c(.shares(out, b[te], sub(cols$cov, te))[[3L]], bio)

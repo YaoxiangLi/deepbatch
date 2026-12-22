@@ -37,6 +37,19 @@ for (m in c("limma", "combat", "ratio", "shrink", "center_mean", "center_median"
         expect_equal(unname(got), unname(want), tolerance = 1e-4)
     })
 
+test_that("ComBat applied to new samples matches the Python package, and sva when none are held out", {
+    b <- factor(obs$batch, unique(obs$batch))
+    cov <- data.frame(group = factor(obs$group))
+    half <- seq_along(b) %% 2 == 0
+    expect_equal(unname(deepbatch:::.combatApply(t(x), b, cov, half)),
+        unname(as.matrix(read.csv(fx("split_combat.csv"), row.names = 1))), tolerance = 1e-6)
+    twice <- rep(seq_along(b), 2)
+    same <- deepbatch:::.combatApply(t(x)[twice, ], b[twice], cov[twice, , drop = FALSE], seq_along(twice) > length(b))
+    expect_equal(unname(same), unname(t(correctBatch(x, obs, "combat", protected = "group")$corrected)), tolerance = 1e-4)
+    scores <- compareMethods(x, obs, protected = "group", repeats = 2)
+    expect_true(is.finite(scores$batch_left[scores$method == "combat"]))
+})
+
 obs2 <- read.csv(fx("prep_obs.csv"), row.names = 1)
 for (k in c("rnaseq", "scrna", "scatac", "microbiome", "proteomics", "metabolomics", "methylation"))
     test_that(paste(k, "preset matches the Python package"), {

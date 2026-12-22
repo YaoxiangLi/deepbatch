@@ -45,10 +45,11 @@ assay and details in \code{metadata(x)$deepbatch}. For a matrix, a list with
 \code{corrected}, \code{method}, \code{reason}, \code{design} and \code{warnings}.
 }
 \description{
-\code{method = "auto"} uses linear-model offsets when batch can be estimated with
-the protected covariates in the model, unless the estimated shifts are no
-larger than their own error; then it leaves the data as they are. When the two are fully confounded it
-uses shared reference samples, and stops if there are none.
+\code{method = "auto"} uses ComBat when batch can be separated from the protected
+covariates, or "limma" if a batch has a single sample. When the two are fully
+confounded it uses shared reference samples, and stops if there are none. It
+warns when the batch shifts look too small to be worth removing. ComBat had
+the lowest error of the established methods in the deepbatch benchmark.
 }
 \details{
 Corrected values suit plots, clustering and prediction. For differential

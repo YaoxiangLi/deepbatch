@@ -54,9 +54,33 @@ test_that("reports are self-contained and escaped", {
     expect_match(txt, "log2 &lt;scale&gt;", fixed = TRUE)
 })
 
-test_that("auto leaves data alone when there is no batch effect worth removing", {
+test_that("auto uses ComBat and warns when there is no batch effect worth removing", {
     set.seed(4)
-    pick <- replicate(20, S4Vectors::metadata(correctBatch(syntheticOmics(samples = 12, features = 100, shift = 0,
-        drift = 0), protected = "group"))$deepbatch$method)
-    expect_gte(mean(pick == "none"), 0.9)
+    run <- function(shift) S4Vectors::metadata(correctBatch(syntheticOmics(samples = 12, features = 100,
+        shift = shift, drift = 0), protected = "group"))$deepbatch
+    weak <- function(r) any(grepl("may add more noise", r$warnings))
+    null <- replicate(20, run(0), simplify = FALSE)
+    expect_setequal(vapply(null, `[[`, "", "method"), "combat")
+    expect_gte(mean(vapply(null, weak, NA)), 0.9)
+    expect_false(weak(run(1)))
+})
+
+test_that("auto falls back to limma when ComBat cannot run", {
+    one <- se[, se$batch != se$batch[1] | seq_len(ncol(se)) == 1]
+    r <- S4Vectors::metadata(correctBatch(one, protected = "group"))$deepbatch
+    expect_identical(r$method, "limma")
+    expect_match(r$reason, "two samples")
+    expect_identical(S4Vectors::metadata(correctBatch(se[1, ], protected = "group"))$deepbatch$method, "limma")
+})
+
+test_that("methods say when their result needs care", {
+    set.seed(2)
+    y <- matrix(rnorm(40 * 150), 150) + outer(rnorm(150, sd = 2), rnorm(40))
+    m <- data.frame(batch = rep(c("a", "b"), each = 20), group = rep(c("x", "y"), 20))
+    for (k in c("eigenms", "sva")) expect_match(correctBatch(y, m, k, protected = "group")$warnings, "Removed 1",
+        all = FALSE)
+    expect_match(correctBatch(y, m, "eigenms", protected = "group")$warnings, "too significant", all = FALSE)
+    expect_match(S4Vectors::metadata(correctBatch(se, method = "qc_drift"))$deepbatch$warnings, "better than it is",
+        all = FALSE)
+    expect_null(attr(correctBatch(y, m, "eigenms", protected = "group")$corrected, "note"))
 })
