@@ -8,6 +8,10 @@
     qc_drift = "QC-based local-linear run-order drift correction",
     qc_spline = "QC robust spline correction (pmp)", tiger = "QC-based ensemble learning (TIGERr)",
     batchcorr = "QC cluster-based drift correction and batch normalisation (batchCorr)",
+    probatch = "LOESS within batches, then median centring (proBatch)",
+    qc_rfsc = "QC random forest on run position (QC-RFSC, statTarget)",
+    waveica = "Remove batch-related independent components at each wavelet scale (WaveICA)",
+    eigenms = "Remove residual eigen-trends (EigenMS)",
     serrf = "QC-based random-forest correction after SERRF",
     harman = "Constrained principal-component correction (Harman)",
     sva = "Remove estimated hidden factors (sva)",
@@ -100,8 +104,15 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
     y <- t(d$x)
     cols <- .columns(d$meta, batch, protected)
     b <- cols$batch
-    if (method %in% c("qc_drift", "qc_spline", "tiger", "batchcorr", "serrf"))
+    if (method %in% c("qc_drift", "qc_spline", "tiger", "batchcorr", "serrf", "qc_rfsc"))
         qc <- .qcCheck(d$meta, reference, order, method)
+    if (method %in% c("waveica", "qc_rfsc") && order %in% names(d$meta) && anyDuplicated(d$meta[[order]]))
+        stop("'", method, "' follows the whole run, so it needs a run order without repeats. If the order ",
+            "restarts in every batch, number the samples through all batches first.")
+    if (method %in% c("waveica", "probatch")) {
+        if (!is.numeric(d$meta[[order]]) || anyNA(d$meta[[order]]))
+            stop("'", method, "' needs a complete numeric run-order column named '", order, "'.")
+    }
     design <- checkDesign(d$meta, batch, protected)
     ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else NULL
     reason <- "Chosen by the user."
@@ -132,7 +143,7 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
         min(tapply(ifelse(ref, d$meta[[order]], NA), b, function(v) length(unique(v[!is.na(v)])))) >= 4L)
         warn <- c(warn, paste("Shared QC samples and run order are available, so 'qc_drift' may also remove",
             "drift within batches; compare the two."))
-    if (method %in% c("center_mean", "center_median", "zscore")) {
+    if (method %in% c("center_mean", "center_median", "zscore", "probatch")) {
         if (design$status == "confounded") stop("'", method, "' would remove the biology here: ",
             "batch and protected covariates are confounded.")
         if (design$status == "partial") warn <- c(warn, paste0("'", method,
@@ -159,6 +170,10 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
         qc_drift = .qcDrift(y, b, qc, d$meta[[order]]),
         qc_spline = t(.qcSpline(d$x, b, qc, d$meta[[order]])),
         tiger = t(.tiger(d$x, b, qc, d$meta[[order]])),
+        qc_rfsc = .qcRfsc(y, qc, d$meta[[order]]),
+        waveica = .waveica(y, b, d$meta[[order]], cols$cov),
+        eigenms = .eigenms(y, cols$cov),
+        probatch = t(.probatch(d$x, b, d$meta[[order]])),
         serrf = .serrf(y, b, qc, d$meta[[order]]),
         batchcorr = t(.batchCorr(d$x, b, qc, d$meta[[order]])),
         harman = t(.harman(d$x, b, cols$cov)),

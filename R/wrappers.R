@@ -165,6 +165,150 @@
     out
 }
 
+.qcRfsc <- function(y, ref, order, trees = 500L) {
+    .need("ranger")
+    if (sum(ref) < 5L) stop("'qc_rfsc' needs at least five QC samples.")
+    raw <- 2^y
+    place <- data.frame(place = rank(order, ties.method = "first"))
+    for (j in seq_len(ncol(y))) {
+        level <- mean(raw[ref, j])
+        fit <- ranger::ranger(x = place[ref, , drop = FALSE], y = raw[ref, j] / level, num.trees = trees,
+            min.node.size = 5L, seed = 1L)
+        drift <- stats::predict(fit, place)$predictions
+        # Out-of-bag predictions keep the precision of the QC samples honest.
+        drift[ref] <- fit$predictions
+        y[, j] <- y[, j] - log2(drift)
+    }
+    y
+}
+
+# EigenMS: remove significant eigen-trends of the residuals after the protected covariates.
+.eigenms <- function(y, cov, permutations = 100L) {
+    if (is.null(cov)) stop("'eigenms' needs protected covariates, so that biology is not mistaken for a trend.")
+    mod <- .covDesign(cov, nrow(y))
+    res <- qr.resid(qr(mod), y)
+    share <- function(m) {
+        s <- svd(.center(m), 0L, 0L)$d^2
+        s / sum(s)
+    }
+    seen <- share(res)
+    higher <- numeric(length(seen))
+    for (i in seq_len(permutations)) higher <- higher + (share(apply(res, 2L, sample)) > seen)
+    k <- sum(cummax(higher / permutations) <= 0.05)
+    if (k == 0L) return(y)
+    if (k >= nrow(y) - ncol(mod)) stop("'eigenms' found too many trends for this number of samples.")
+    u <- svd(res, k, 0L)$u
+    y - u %*% crossprod(u, res)
+}
+
+# Orthogonal W making every W M W' as diagonal as possible, by Jacobi rotations. m is k x k x matrices.
+.jointRotation <- function(m, tolerance = 1e-6, sweeps = 1000L) {
+    k <- dim(m)[1L]
+    w <- diag(k)
+    for (sweep in seq_len(sweeps)) {
+        moved <- FALSE
+        for (i in seq_len(k - 1L)) for (j in seq(i + 1L, k)) {
+            a <- m[i, i, ] - m[j, j, ]
+            b <- m[i, j, ] + m[j, i, ]
+            on <- sum(a^2) - sum(b^2)
+            off <- 2 * sum(a * b)
+            angle <- 0.5 * atan2(off, on + sqrt(on^2 + off^2))
+            co <- cos(angle)
+            si <- sin(angle)
+            if (abs(si) <= tolerance) next
+            moved <- TRUE
+            p <- m[i, , ]
+            q <- m[j, , ]
+            m[i, , ] <- co * p + si * q
+            m[j, , ] <- co * q - si * p
+            p <- m[, i, ]
+            q <- m[, j, ]
+            m[, i, ] <- co * p + si * q
+            m[, j, ] <- co * q - si * p
+            w[c(i, j), ] <- matrix(c(co, -si, si, co), 2L) %*% w[c(i, j), ]
+        }
+        if (!moved) return(w)
+    }
+    stop("WaveICA did not converge.")
+}
+
+# Independent components of a samples-by-features matrix, x ~ b a'.
+.independent <- function(x, k) {
+    s <- svd(.center(x - rowMeans(x)), min(k, dim(x)), min(k, dim(x)))
+    k <- min(k, if (s$d[1L] > 0) sum(s$d > s$d[1L] * 1e-10) else 0L)
+    if (k < 2L) return(NULL)
+    keep <- seq_len(k)
+    u <- s$v[, keep]
+    v <- s$u[, keep]
+    d <- s$d[keep]
+    r <- stats::cov(u)
+    pairs <- which(lower.tri(r, diag = TRUE), arr.ind = TRUE)
+    # Fourth-order cumulants across features.
+    m <- vapply(seq_len(nrow(pairs)), function(l) {
+        p <- pairs[l, 1L]
+        q <- pairs[l, 2L]
+        cross <- tcrossprod(r[, p], r[, q])
+        out <- crossprod(u * (u[, p] * u[, q]), u) / nrow(u) - r[p, q] * r - cross - t(cross)
+        if (p == q) out else sqrt(2) * out
+    }, r)
+    w <- .jointRotation(m)
+    list(a = sweep(tcrossprod(u, w), 2L, w %*% (crossprod(v, rowMeans(x)) / d), "+"),
+        b = sweep(tcrossprod(sweep(v, 2L, d, "*"), w), 2L, w %*% crossprod(u, colMeans(x)), "+"))
+}
+
+# WaveICA: drop batch-related independent components at every wavelet scale. Ported from the WaveICA
+# package (MIT, copyright 2021 Kui Deng). Feature means are kept as they were.
+.waveica <- function(y, batch, order, cov, components = 20L, cutoff = 0.05) {
+    n <- nrow(y)
+    if (n < 8L) stop("'waveica' needs at least eight samples.")
+    place <- base::order(order)
+    linked <- function(b, label) {
+        label <- factor(as.character(label)[place])
+        size <- as.vector(table(label))
+        fitted <- (rowsum(b, label) / size)[as.integer(label), , drop = FALSE]
+        inside <- colSums((b - fitted)^2)
+        df <- c(length(size) - 1L, n - length(size))
+        stats::pf((colSums(.center(b)^2) - inside) / df[1L] / (inside / df[2L]), df[1L], df[2L],
+            lower.tail = FALSE) < cutoff
+    }
+    clean <- function(part) {
+        s <- .independent(part, components)
+        if (is.null(s)) return(part)
+        drop <- linked(s$b, batch)
+        for (g in as.list(cov)) drop <- drop & !linked(s$b, g)
+        part - tcrossprod(s$b[, drop, drop = FALSE], s$a[, drop, drop = FALSE])
+    }
+    roll <- function(m, by) m[(seq_len(n) - 1L - by) %% n + 1L, , drop = FALSE]
+    smooth <- unname(y[place, , drop = FALSE])
+    levels <- floor(log2(n))
+    details <- vector("list", levels)
+    for (j in seq_len(levels)) {
+        back <- roll(smooth, 2^(j - 1))
+        details[[j]] <- clean((smooth - back) / 2)
+        smooth <- (smooth + back) / 2
+    }
+    smooth <- clean(smooth)
+    for (j in rev(seq_len(levels))) smooth <- (details[[j]] - roll(details[[j]], -2^(j - 1)) + smooth +
+        roll(smooth, -2^(j - 1))) / 2
+    out <- y
+    out[place, ] <- sweep(.center(smooth), 2L, colMeans(y), "+")
+    out
+}
+
+.probatch <- function(x, batch, order) {
+    .need("proBatch")
+    if (min(table(batch)) < 8L) stop("'probatch' needs at least eight samples in every batch.")
+    ids <- paste0("s", seq_len(ncol(x)))
+    m <- x
+    dimnames(m) <- list(paste0("f", seq_len(nrow(x))), ids)
+    ann <- data.frame(FullRunName = ids, MS_batch = as.character(batch), order = order)
+    utils::capture.output(out <- suppressMessages(proBatch::correct_batch_effects(m, ann, format = "wide",
+        continuous_func = "loess_regression", discrete_func = "MedianCentering", no_fit_imputed = FALSE)))
+    out <- as.matrix(out)[rownames(m), ids]
+    dimnames(out) <- dimnames(x)
+    out
+}
+
 .countMethods <- c("combat_seq", "ruvseq")
 .integrateMethods <- c("harmony", "mnn", "seurat")
 

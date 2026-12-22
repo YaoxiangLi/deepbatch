@@ -123,3 +123,26 @@ test_that("SERRF and batchCorr remove run-order drift", {
         expect_lt(err(res), 0.6 * err(y), label = id)
     }
 })
+
+test_that("QC-RFSC, WaveICA and proBatch follow drift; proBatch equals a direct call", {
+    set.seed(3)
+    n <- 160
+    m <- data.frame(batch = rep(c("A", "B"), each = n / 2), order = seq_len(n), reference = seq_len(n) %% 5 == 1)
+    m$reference[n] <- TRUE
+    rownames(m) <- paste0("s", seq_len(n))
+    clean <- matrix(rnorm(40 * n, sd = 0.2), 40, dimnames = list(paste0("f", 1:40), rownames(m)))
+    y <- clean + 20 + outer(runif(40, 0.8, 1.5), sin(seq_len(n) / 14) + 1.5 * (m$batch == "B"))
+    err <- function(a) sqrt(mean((a - rowMeans(a) - clean + rowMeans(clean))^2))
+    for (k in c("waveica", "qc_rfsc", "probatch")) {
+        pkg <- c(qc_rfsc = "ranger", probatch = "proBatch")[k]
+        if (!is.na(pkg) && !requireNamespace(pkg, quietly = TRUE)) next
+        expect_lt(err(correctBatch(y, m, method = k)$corrected), 0.6 * err(y), label = k)
+    }
+    expect_error(correctBatch(y, m[c("batch", "reference")], method = "waveica"), "run-order")
+    skip_if_not_installed("proBatch")
+    a <- data.frame(FullRunName = rownames(m), MS_batch = m$batch, order = m$order)
+    want <- suppressMessages(proBatch::correct_batch_effects(y, a, format = "wide",
+        continuous_func = "loess_regression", discrete_func = "MedianCentering", no_fit_imputed = FALSE))
+    expect_equal(correctBatch(y, m, method = "probatch")$corrected, as.matrix(want)[rownames(y), colnames(y)],
+        ignore_attr = TRUE)
+})

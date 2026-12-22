@@ -54,3 +54,18 @@ test_that("Python's surrogate variables match sva", {
     got <- correctBatch(z, m, method = "sva", protected = "group")$corrected
     expect_equal(got, t(as.matrix(read.csv(fx("correct_sva.csv"), row.names = 1))), tolerance = 1e-4, ignore_attr = TRUE)
 })
+
+test_that("EigenMS and WaveICA match the Python package", {
+    z <- t(as.matrix(read.csv(fx("sva_x.csv"), row.names = 1)))
+    m <- read.csv(fx("sva_obs.csv"), row.names = 1, colClasses = "character")
+    set.seed(1)
+    got <- correctBatch(z, m, method = "eigenms", protected = "group")$corrected
+    expect_equal(got, t(as.matrix(read.csv(fx("correct_eigenms.csv"), row.names = 1))), ignore_attr = TRUE)
+    # The order in obs restarts in every batch, which these methods cannot use.
+    expect_error(correctBatch(x, obs, method = "waveica"), "restarts")
+    expect_error(correctBatch(x, obs, method = "qc_rfsc"), "restarts")
+    run <- read.csv(fx("obs_run.csv"), row.names = 1)
+    got <- correctBatch(x, run, method = "waveica", protected = "group")$corrected
+    expect_equal(got, t(as.matrix(read.csv(fx("correct_waveica.csv"), row.names = 1))), tolerance = 1e-6,
+        ignore_attr = TRUE)
+})
