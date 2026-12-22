@@ -1,0 +1,6 @@
+^\.git$
+^\.github$
+^.*\.Rcheck$
+^\.gitignore$
+^\.Rlib$
+^README\.md$

@@ -1,0 +1,229 @@
+.correctMethods <- c(none = "No correction",
+    limma = "Linear-model batch offsets with protected covariates (limma)",
+    combat = "Empirical Bayes location and scale (ComBat, sva)",
+    ratio = "Offsets from a shared reference material in every batch",
+    center_mean = "Per-batch mean centring", center_median = "Per-batch median centring",
+    zscore = "Per-batch mean and variance alignment",
+    quantile = "Quantile normalisation across samples",
+    ruvg = "Remove factors estimated from control features",
+    shrink = "Experimental: linear-model offsets shrunk towards zero")
+
+# Batch offsets (batches in rows) centred at the sample-weighted mean.
+.offsets <- function(y, batch, cov) {
+    base <- .covDesign(cov, nrow(y))
+    z <- stats::model.matrix(~batch)[, -1L, drop = FALSE]
+    x <- cbind(base, z)
+    q <- qr(x)
+    if (q$rank < ncol(x)) stop("Design is rank deficient; check confounding and redundant covariates.")
+    df <- nrow(y) - ncol(x)
+    if (df < 1L) stop("Insufficient residual degrees of freedom.")
+    j <- ncol(base) + seq_len(ncol(z))
+    off <- rbind(0, qr.coef(q, y)[j, , drop = FALSE])
+    w <- as.vector(table(batch)) / nrow(y)
+    cc <- diag(nrow(off)) - outer(rep(1, nrow(off)), w)
+    v <- matrix(0, nrow(off), nrow(off))
+    v[-1L, -1L] <- chol2inv(qr.R(q))[j, j]
+    out <- cc %*% off
+    dimnames(out) <- list(levels(batch), colnames(y))
+    list(offsets = out, unit = diag(cc %*% v %*% t(cc)), noise = colSums(qr.resid(q, y)^2) / df)
+}
+
+.shrink <- function(y, batch, cov) {
+    f <- .offsets(y, batch, cov)
+    err <- outer(f$unit, f$noise)
+    tau <- pmax(0, rowMeans(f$offsets^2 - err))
+    k <- ifelse(tau + err > 0, tau / (tau + err), 0)
+    f$offsets * k
+}
+
+.apply <- function(y, batch, offsets) y - offsets[as.character(batch), , drop = FALSE]
+
+.refOffsets <- function(y, batch, ref) {
+    if (any(tapply(ref, batch, sum) < 1L)) stop("Common reference required in every batch.")
+    m <- t(vapply(levels(batch), function(b) colMeans(y[batch == b & ref, , drop = FALSE]), numeric(ncol(y))))
+    if (ncol(y) == 1L) m <- matrix(m, ncol = 1L)
+    dimnames(m) <- list(levels(batch), colnames(y))
+    .center(m)
+}
+
+#' Shrunken batch offsets (experimental)
+#'
+#' Each feature's batch offset is multiplied by `tau2 / (tau2 + error variance)`,
+#' where `tau2` is the spread of true shifts across features, estimated by the
+#' method of moments. Data without a batch effect are left almost unchanged. The
+#' method corrects shifts only and not differences in spread.
+#'
+#' @inheritParams detectBatch
+#' @return A matrix of offsets with batches in rows and features in columns.
+#' @examples
+#' se <- syntheticOmics(features = 60)
+#' dim(shrunkenOffsets(se, protected = "group"))
+#' @export
+shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = character(), assay = 1L) {
+    d <- .input(x, colData, assay)
+    cols <- .columns(d$meta, batch, protected)
+    .shrink(t(d$x), cols$batch, cols$cov)
+}
+
+#' Correct batch effects
+#'
+#' `method = "auto"` uses linear-model offsets when batch can be estimated with
+#' the protected covariates in the model. When the two are fully confounded it
+#' uses shared reference samples, and stops if there are none.
+#'
+#' Corrected values suit plots, clustering and prediction. For differential
+#' testing, keep the original data and include batch in the model.
+#'
+#' @inheritParams detectBatch
+#' @param method "auto" or a correction id from [listMethods()].
+#' @param reference Name of a logical column marking shared reference samples.
+#' @param controls Control feature names for `method = "ruvg"`.
+#' @param k Number of factors for `method = "ruvg"`.
+#' @return For a `SummarizedExperiment`, the same object with a `corrected`
+#'   assay and details in `metadata(x)$deepbatch`. For a matrix, a list with
+#'   `corrected`, `method`, `reason`, `design` and `warnings`.
+#' @examples
+#' se <- correctBatch(syntheticOmics(features = 60), protected = "group")
+#' S4Vectors::metadata(se)$deepbatch$method
+#' @export
+correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", protected = character(),
+                         reference = "reference", controls = NULL, k = 2L, assay = 1L) {
+    d <- .input(x, colData, assay)
+    y <- t(d$x)
+    cols <- .columns(d$meta, batch, protected)
+    b <- cols$batch
+    design <- checkDesign(d$meta, batch, protected)
+    ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else NULL
+    reason <- "Chosen by the user."
+    if (!method %in% c("auto", names(.correctMethods)))
+        stop("Unknown method '", method, "'. Choose from: ", toString(c("auto", names(.correctMethods))), ".")
+    if (method == "auto") {
+        if (design$status != "confounded") {
+            method <- "limma"
+            reason <- "Batch is estimable with the protected covariates in the model."
+        } else if (!is.null(ref) && min(tapply(ref, b, sum)) >= 2L) {
+            method <- "ratio"
+            reason <- "Batch and biology are confounded, but every batch has shared reference samples."
+        } else stop("Batch and the protected covariates are fully confounded and there are no shared ",
+            "reference samples in every batch. No method can separate them. Add bridging samples, or ",
+            "analyse each batch separately and combine the results.")
+    }
+    warn <- design$messages
+    if (method %in% c("center_mean", "center_median", "zscore")) {
+        if (design$status == "confounded") stop("'", method, "' would remove the biology here: ",
+            "batch and protected covariates are confounded.")
+        if (design$status == "partial") warn <- c(warn, paste0("'", method,
+            "' ignores the protected covariates and will remove real biology in this design."))
+    }
+    out <- switch(method,
+        none = y,
+        limma = {
+            if (design$status == "confounded") stop("Batch is not estimable in this design.")
+            t(limma::removeBatchEffect(d$x, batch = b, design = .covDesign(cols$cov, nrow(y))))
+        },
+        combat = t(suppressMessages(sva::ComBat(d$x, b, mod = .covDesign(cols$cov, nrow(y))))),
+        shrink = .apply(y, b, .shrink(y, b, cols$cov)),
+        ratio = {
+            if (is.null(ref)) stop("'ratio' needs a logical '", reference, "' column marking shared samples.")
+            .apply(y, b, .refOffsets(y, b, ref))
+        },
+        center_mean = , center_median = {
+            f <- if (method == "center_mean") mean else stats::median
+            off <- t(vapply(levels(b), function(l) apply(y[b == l, , drop = FALSE], 2L, f), numeric(ncol(y))))
+            .apply(y, b, sweep(off, 2L, apply(y, 2L, f)))
+        },
+        zscore = .zscore(y, b),
+        quantile = t(limma::normalizeQuantiles(d$x)),
+        ruvg = {
+            if (!length(controls) || !all(controls %in% colnames(y)))
+                stop("'ruvg' needs 'controls': names of features that should not differ between groups.")
+            s <- svd(.center(y[, controls, drop = FALSE]), nv = 0L)
+            w <- s$u[, seq_len(min(k, sum(s$d > s$d[1L] * 1e-10))), drop = FALSE]
+            y - w %*% crossprod(w, .center(y))
+        })
+    out <- t(out)
+    dimnames(out) <- dimnames(d$x)
+    info <- list(method = method, reason = reason, design = design, warnings = warn)
+    if (methods::is(x, "SummarizedExperiment")) {
+        SummarizedExperiment::assay(x, "corrected", withDimnames = FALSE) <- out
+        S4Vectors::metadata(x)$deepbatch <- info
+        return(x)
+    }
+    c(list(corrected = out), info)
+}
+
+.zscore <- function(y, b) {
+    n <- as.vector(table(b))
+    if (min(n) < 2L) stop("Scaling needs at least two samples per batch.")
+    m <- rowsum(y, as.integer(b)) / n
+    v <- rowsum((y - m[as.integer(b), , drop = FALSE])^2, as.integer(b)) / (n - 1)
+    pooled <- sqrt(colSums(v * (n - 1)) / sum(n - 1))
+    ratio <- sweep(1 / sqrt(v), 2L, pooled, "*")
+    ratio[!is.finite(ratio)] <- 1
+    sweep((y - m[as.integer(b), , drop = FALSE]) * ratio[as.integer(b), , drop = FALSE], 2L, colMeans(y), "+")
+}
+
+#' Compare corrections on held-out samples
+#'
+#' Offsets are estimated on half of the samples and scored on the other half.
+#' In-sample scores would make any linear correction look perfect.
+#'
+#' @inheritParams correctBatch
+#' @param methods Any of "none", "limma", "shrink" and "ratio".
+#' @param repeats Number of random splits; each is used in both directions.
+#' @return A data frame ordered by rank. `batch_left` is the adjusted share of
+#'   variation still explained by batch (0 is ideal), and `biology_kept` the
+#'   share explained by the protected groups.
+#' @examples
+#' set.seed(1)
+#' compareMethods(syntheticOmics(features = 60), protected = "group", repeats = 2)
+#' @export
+compareMethods <- function(x, colData = NULL, batch = "batch", protected = character(),
+                           reference = "reference", methods = c("none", "limma", "shrink", "ratio"),
+                           repeats = 5L, assay = 1L) {
+    methods <- match.arg(methods, several.ok = TRUE)
+    d <- .input(x, colData, assay)
+    y <- t(d$x)
+    if (checkDesign(d$meta, batch, protected)$status == "confounded")
+        stop("Methods cannot be compared when batch and biology are fully confounded.")
+    cols <- .columns(d$meta, batch, protected)
+    b <- cols$batch
+    ref <- if (reference %in% names(d$meta)) as.logical(d$meta[[reference]]) else NULL
+    grp <- if (length(protected)) factor(do.call(paste, lapply(cols$cov, as.character))) else NULL
+    keys <- c(list(b), Filter(function(v) length(unique(v)) <= 10L, as.list(cols$cov)))
+    sub <- function(v, i) if (is.null(v)) NULL else v[i, , drop = FALSE]
+    one <- function(m, tr) {
+        te <- !tr
+        off <- switch(m, none = matrix(0, nlevels(b), ncol(y), dimnames = list(levels(b), NULL)),
+            limma = .offsets(y[tr, ], b[tr], sub(cols$cov, tr))$offsets,
+            shrink = .shrink(y[tr, ], b[tr], sub(cols$cov, tr)),
+            ratio = if (is.null(ref)) stop("No reference samples.") else .refOffsets(y[tr, ], b[tr], ref[tr]))
+        out <- .apply(y[te, ], b[te], off)
+        bio <- if (is.null(grp)) NA_real_ else
+            .shares(out, droplevels(grp[te]), data.frame(b = b[te]))[[3L]]
+        c(.shares(out, b[te], sub(cols$cov, te))[[3L]], bio)
+    }
+    res <- list()
+    for (r in seq_len(repeats)) {
+        rk <- stats::ave(stats::runif(length(b)), interaction(keys, drop = TRUE), FUN = rank)
+        half <- (rk + r) %% 2 == 0
+        for (tr in list(half, !half)) for (m in methods)
+            res[[length(res) + 1L]] <- tryCatch({
+                v <- one(m, tr)
+                data.frame(method = m, batch_left = v[1L], biology_kept = v[2L], note = "")
+            }, error = function(e) data.frame(method = m, batch_left = NA_real_, biology_kept = NA_real_,
+                note = conditionMessage(e)))
+    }
+    res <- do.call(rbind, res)
+    avg <- function(v) if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+    out <- data.frame(method = methods,
+        batch_left = vapply(methods, function(m) avg(res$batch_left[res$method == m]), 1),
+        biology_kept = vapply(methods, function(m) avg(res$biology_kept[res$method == m]), 1),
+        note = vapply(methods, function(m) c(setdiff(res$note[res$method == m], ""), "")[1L], ""))
+    score <- round(pmax(out$batch_left, 0), 4) -
+        ifelse(is.na(out$biology_kept), 0, round(out$biology_kept, 4))
+    out$rank <- rank(score, ties.method = "min", na.last = "keep")
+    out <- out[order(out$rank), ]
+    rownames(out) <- NULL
+    out
+}

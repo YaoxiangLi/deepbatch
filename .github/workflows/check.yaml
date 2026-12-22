@@ -1,0 +1,16 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: Rscript -e 'BiocManager::install(c("BiocCheck", "rcmdcheck", remotes::local_package_deps(dependencies = TRUE)), ask = FALSE)'
+      - name: R CMD check
+        run: Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual", error_on = "warning")'
+      - name: BiocCheck
+        run: Rscript -e 'BiocCheck::BiocCheck(".", `new-package` = TRUE)'

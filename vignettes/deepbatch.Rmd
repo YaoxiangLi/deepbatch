@@ -1,0 +1,84 @@
+---
+title: "Detecting and correcting batch effects with deepbatch"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Detecting and correcting batch effects with deepbatch}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+# Why use deepbatch
+
+Many Bioconductor packages correct batch effects, usually for one data type and
+one method. `deepbatch` puts detection, a study-design check, correction,
+held-out comparison and reporting behind one interface, so that the same steps
+apply to any feature-by-sample matrix on an analysis scale such as log2.
+
+# Installation
+
+```{r install, eval = FALSE}
+BiocManager::install("deepbatch")
+```
+
+# A worked example
+
+The example uses synthetic omics data drawn from random-number generators.
+
+```{r data, message = FALSE}
+library(deepbatch)
+set.seed(1)
+se <- syntheticOmics()
+se
+```
+
+Check the design first. If batch and biology overlap completely, no method can
+separate them without shared reference samples.
+
+```{r design}
+checkDesign(SummarizedExperiment::colData(se), protected = "group")$status
+plotConfounding(se, covariate = "group")
+```
+
+Test for batch effects while protecting the biological group.
+
+```{r detect}
+detectBatch(se, protected = "group", permutations = 199)
+```
+
+Correct, then look at the result.
+
+```{r correct}
+se <- correctBatch(se, protected = "group")
+S4Vectors::metadata(se)$deepbatch$reason
+plotBatchPCA(se)
+plotBatchPCA(se, by = "group")
+```
+
+Compare methods on samples that were not used to estimate them.
+
+```{r compare}
+plotMethodComparison(compareMethods(se, protected = "group"))
+```
+
+Write everything to one HTML file.
+
+```{r report, eval = FALSE}
+batchReport(se, "batch-report.html", protected = "group")
+```
+
+# Choosing a method
+
+`listMethods()` shows what each method needs and whether it runs today.
+
+```{r methods}
+listMethods("correct", available = TRUE)[c("id", "title", "needs", "note")]
+```
+
+Corrected values suit plots, clustering and prediction. For differential
+testing, keep the original data and include batch in the model.
+
+# Session information
+
+```{r session}
+sessionInfo()
+```

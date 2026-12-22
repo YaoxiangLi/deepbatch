@@ -1,0 +1,24 @@
+Package: deepbatch
+Title: Detection, Correction and Reporting of Batch Effects in Omics Data
+Version: 0.99.0
+Authors@R: person("Yaoxiang", "Li", email = "liyaoxiang@outlook.com", role = c("aut", "cre"))
+Description: Detects, corrects and reports batch effects in molecular
+    measurements such as bulk and single-cell RNA-seq, chromatin accessibility,
+    proteomics, metabolomics and methylation. A common interface runs global,
+    per-feature and neighbourhood-based batch tests, checks whether batch and
+    biology can be separated by the study design, applies established and
+    experimental corrections, compares them on held-out samples, and writes a
+    self-contained HTML report.
+License: Artistic-2.0
+Encoding: UTF-8
+Depends: R (>= 4.5.0)
+Imports: ggplot2, jsonlite, limma, methods, S4Vectors, stats,
+    SummarizedExperiment, sva, tools, utils
+Suggests: BiocStyle, knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,
+    Visualization, RNASeq, SingleCell, ATACSeq, Proteomics, Metabolomics,
+    ReportWriting
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3

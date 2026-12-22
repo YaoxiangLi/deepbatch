@@ -1,0 +1,117 @@
+[
+ {
+  "method": "adaptive",
+  "metric": "dense_r2",
+  "value": 0.40785679725539714
+ },
+ {
+  "method": "adaptive",
+  "metric": "sparse_r2",
+  "value": 0.6535656992916026
+ },
+ {
+  "method": "adaptive",
+  "metric": "permanova_r2",
+  "value": 0.41065436060726207
+ },
+ {
+  "method": "adaptive",
+  "metric": "permanova_F",
+  "value": 14.981138678066088
+ },
+ {
+  "method": "variance",
+  "metric": "batch_share_total",
+  "value": 0.3042926637134674
+ },
+ {
+  "method": "variance",
+  "metric": "batch_share_remaining",
+  "value": 0.4106543606072618
+ },
+ {
+  "method": "variance",
+  "metric": "adjusted_batch_share_remaining",
+  "value": 0.3832429355192274
+ },
+ {
+  "method": "pcr",
+  "metric": "batch_share_total",
+  "value": 0.33285939149405414
+ },
+ {
+  "method": "pcr",
+  "metric": "batch_share_remaining",
+  "value": 0.46427041193376833
+ },
+ {
+  "method": "pcr",
+  "metric": "adjusted_batch_share_remaining",
+  "value": 0.4393527566748737
+ },
+ {
+  "method": "pcr",
+  "metric": "retained_fraction",
+  "value": 0.9083883281151319
+ },
+ {
+  "method": "pcr",
+  "metric": "components",
+  "value": 13.0
+ },
+ {
+  "method": "dispersion",
+  "metric": "F",
+  "value": 0.18752855273025332
+ },
+ {
+  "method": "dispersion",
+  "metric": "max_min_spread_ratio",
+  "value": 1.0294302155678776
+ },
+ {
+  "method": "silhouette",
+  "metric": "mean_silhouette",
+  "value": 0.1279952694104106
+ },
+ {
+  "method": "feature_f",
+  "metric": "features_below_q05",
+  "value": 1.0
+ },
+ {
+  "method": "feature_scale",
+  "metric": "features_below_q05",
+  "value": 0.0
+ },
+ {
+  "method": "gpca",
+  "metric": "delta",
+  "value": 0.98926604805754
+ },
+ {
+  "method": "kruskal",
+  "metric": "features_below_q05",
+  "value": 0.92
+ },
+ {
+  "method": "energy",
+  "metric": "energy_r2",
+  "value": 0.19629729656677897
+ },
+ {
+  "method": "lisi",
+  "metric": "median_lisi",
+  "value": 1.779709337526472
+ },
+ {
+  "method": "lisi",
+  "metric": "best_possible",
+  "value": 3.0
+ },
+ {
+  "method": "knn_rejection",
+  "metric": "rejection_rate",
+  "value": 0.7708333333333334
+ }
+]
