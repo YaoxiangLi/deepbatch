@@ -55,7 +55,36 @@ the lowest error of the established methods in the deepbatch benchmark.
 Corrected values suit plots, clustering and prediction. For differential
 testing, keep the original data and include batch in the model.
 }
+\section{The ComBat family}{
+
+"combat" and "recombat" have these settings:
+\itemize{
+\item \code{referenceBatch}: the other batches are adjusted to this one, which stays
+as it is.
+\item \code{meanOnly = TRUE} corrects shifts but not spread. This also works for
+batches with one sample. As in \code{\link[sva:ComBat]{sva::ComBat()}}, more of each shift stays
+in the data than without this setting.
+\item \code{parametric = FALSE} uses nonparametric priors. They follow shifts of any
+distribution, but do badly for a feature whose shift is unlike that of all
+others. In "combat" they are slow: about a minute for 1500 features, and
+four times as long for twice as many. "recombat" gives the same result
+much faster.
+}
+
+"recombat" is for covariates that overlap with each other or with batch,
+which "combat" refuses. It fits them with a small ridge \code{penalty}. When batch
+and biology are confounded, the split between them rests on this penalty and
+not on the data, so do not draw conclusions about the covariates from the
+corrected values.
+
+"longcombat" is for repeated samples of the same subjects. \code{subject} names
+the column that tells which samples belong together. Protect the time of
+sampling too, or batch may take part of its effect.
+}
+
 \examples{
 se <- correctBatch(syntheticOmics(features = 60), protected = "group")
 S4Vectors::metadata(se)$deepbatch$method
+# Adjust the other batches to the first one, which stays as it is.
+se <- correctBatch(se, method = "combat", protected = "group", referenceBatch = se$batch[1])
 }

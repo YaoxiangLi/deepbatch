@@ -116,9 +116,14 @@
 # ComBat estimates spread, so it needs two samples per batch and two such features.
 .combatReady <- function(y, batch) min(table(batch)) >= 2L && sum(.varied(y, batch)) >= 2L
 
-.combat <- function(x, batch, cov) {
-    utils::capture.output(out <- suppressMessages(sva::ComBat(x, batch, mod = .covDesign(cov, ncol(x)))))
-    out
+.combat <- function(x, batch, cov, referenceBatch = NULL, meanOnly = FALSE, parametric = TRUE) {
+    .combatCheck(t(x), batch, cov, referenceBatch, meanOnly)
+    # Its iteration stops at a shift of exactly zero, and its nonparametric likelihoods can all be rounded to zero.
+    fail <- function(...) stop("sva::ComBat() found no value for some features. 'recombat' does not have this ",
+        "problem, and gives the same result as ComBat for this design.")
+    utils::capture.output(out <- tryCatch(suppressMessages(sva::ComBat(x, batch, mod = .covDesign(cov, ncol(x)),
+        par.prior = parametric, mean.only = meanOnly, ref.batch = referenceBatch)), error = fail))
+    if (all(is.finite(out))) out else fail()
 }
 
 # ComBat estimated on the samples outside 'at' and applied to those in it, which sva::ComBat() cannot do.
@@ -135,30 +140,7 @@
     keep <- sd > 0 & .varied(y[est, , drop = FALSE], batch[est])
     base <- rep(colSums(coef[own, , drop = FALSE] * colSums(z[est, ])) / sum(est), each = nrow(y)) +
         x[, -own, drop = FALSE] %*% coef[-own, , drop = FALSE]
-    s <- sweep(y - base, 2L, sd, "/")[, keep, drop = FALSE]
-    out <- y
-    for (l in levels(batch)) {
-        rows <- s[est & batch == l, , drop = FALSE]
-        n <- nrow(rows)
-        g <- colMeans(rows)
-        d <- colSums(.center(rows)^2) / (n - 1)
-        a <- 2 + mean(d)^2 / stats::var(d)
-        b <- mean(d) * (a - 1)
-        shift <- g
-        spread <- d
-        for (i in seq_len(1000L)) {
-            new <- (stats::var(g) * n * g + spread * mean(g)) / (stats::var(g) * n + spread)
-            newer <- (0.5 * colSums(sweep(rows, 2L, new)^2) + b) / (n / 2 + a - 1)
-            change <- max(abs(new - shift) / pmax(abs(shift), 1e-12), abs(newer - spread) / pmax(spread, 1e-12))
-            shift <- new
-            spread <- newer
-            if (change < 1e-5) break
-        }
-        j <- at & batch == l
-        out[j, keep] <- sweep(sweep(s[j, , drop = FALSE], 2L, shift), 2L, sd[keep] / sqrt(spread), "*") +
-            base[j, keep, drop = FALSE]
-    }
-    out[at, , drop = FALSE]
+    .adjust(y, batch, base, sd, keep, est)[at, , drop = FALSE]
 }
 
 .apply <- function(y, batch, offsets) y - offsets[as.character(batch), , drop = FALSE]
@@ -187,8 +169,9 @@
     if (s$design$status == "confounded") stop("Batch is not estimable in this design.")
     t(limma::removeBatchEffect(s$x, batch = s$batch, design = .covDesign(s$cov, nrow(s$y))))
 })
-.corrections$combat <- .method("Empirical Bayes location and scale (ComBat, sva)", function(s)
-    t(.combat(s$x, s$batch, s$cov)))
+.corrections$combat <- .method("Empirical Bayes location and scale (ComBat, sva)",
+    function(s, referenceBatch = NULL, meanOnly = FALSE, parametric = TRUE)
+        t(.combat(s$x, s$batch, s$cov, referenceBatch, meanOnly, parametric)))
 .corrections$ratio <- .method("Offsets from a shared reference material in every batch", function(s)
     .noted(.apply(s$y, s$batch, .refOffsets(s$y, s$batch, .refs(s, "ratio"))),
         "The offsets come from the reference samples, so their agreement looks better than it is."))
@@ -286,6 +269,29 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' Corrected values suit plots, clustering and prediction. For differential
 #' testing, keep the original data and include batch in the model.
 #'
+#' @section The ComBat family:
+#' "combat" and "recombat" have these settings:
+#' * `referenceBatch`: the other batches are adjusted to this one, which stays
+#'   as it is.
+#' * `meanOnly = TRUE` corrects shifts but not spread. This also works for
+#'   batches with one sample. As in [sva::ComBat()], more of each shift stays
+#'   in the data than without this setting.
+#' * `parametric = FALSE` uses nonparametric priors. They follow shifts of any
+#'   distribution, but do badly for a feature whose shift is unlike that of all
+#'   others. In "combat" they are slow: about a minute for 1500 features, and
+#'   four times as long for twice as many. "recombat" gives the same result
+#'   much faster.
+#'
+#' "recombat" is for covariates that overlap with each other or with batch,
+#' which "combat" refuses. It fits them with a small ridge `penalty`. When batch
+#' and biology are confounded, the split between them rests on this penalty and
+#' not on the data, so do not draw conclusions about the covariates from the
+#' corrected values.
+#'
+#' "longcombat" is for repeated samples of the same subjects. `subject` names
+#' the column that tells which samples belong together. Protect the time of
+#' sampling too, or batch may take part of its effect.
+#'
 #' @inheritParams detectBatch
 #' @param method "auto", a correction id from [listMethods()], or your own
 #'   function of the matrix, the batch factor and the protected covariates that
@@ -300,6 +306,8 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' @examples
 #' se <- correctBatch(syntheticOmics(features = 60), protected = "group")
 #' S4Vectors::metadata(se)$deepbatch$method
+#' # Adjust the other batches to the first one, which stays as it is.
+#' se <- correctBatch(se, method = "combat", protected = "group", referenceBatch = se$batch[1])
 #' @export
 correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", protected = character(),
                          reference = "reference", order = "order", ..., assay = 1L) {
