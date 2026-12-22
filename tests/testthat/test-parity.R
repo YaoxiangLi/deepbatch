@@ -6,6 +6,7 @@ obs$batch <- as.character(obs$batch)
 
 test_that("detection statistics match the Python package", {
     want <- jsonlite::fromJSON(fx("detect.json"))
+    set.seed(1)
     got <- detectBatch(x, obs, protected = "group", methods = "all", permutations = 99, order = "run")$table
     got <- got$value[match(paste(want$method, want$metric), paste(got$method, got$metric))]
     names(got) <- paste(want$method, want$metric)

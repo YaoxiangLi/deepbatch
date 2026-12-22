@@ -15,6 +15,8 @@
     serrf = "QC-based random-forest correction after SERRF",
     harman = "Constrained principal-component correction (Harman)",
     sva = "Remove estimated hidden factors (sva)",
+    plsda_batch = "Remove batch components from CLR-scale data, after setting biology aside (PLSDA-batch)",
+    beclear = "Replace only methylation values whose gene differs in one batch (BEclear)",
     ruvg = "Remove factors estimated from control features",
     shrink = "Experimental: batch shifts and spread, shrunk towards no change")
 
@@ -172,6 +174,8 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
             "analyse each batch separately and combine the results.")
     }
     warn <- design$messages
+    if (method == "beclear" && length(protected)) warn <- c(warn, paste("'beclear' cannot protect covariates;",
+        "check that groups are spread evenly over batches."))
     if (auto && method == "none") warn <- c(warn, paste(reason,
         "Keep batch in the model when testing; choose a method by name to correct anyway."))
     if (auto && !is.null(ref) && order %in% names(d$meta) && is.numeric(d$meta[[order]]) &&
@@ -213,6 +217,8 @@ correctBatch <- function(x, colData = NULL, method = "auto", batch = "batch", pr
         batchcorr = t(.batchCorr(d$x, b, qc, d$meta[[order]])),
         harman = t(.harman(d$x, b, cols$cov)),
         sva = t(.sva(d$x, cols$cov)),
+        plsda_batch = .plsda(y, b, cols$cov),
+        beclear = t(.beclear(d$x, b)),
         quantile = t(limma::normalizeQuantiles(d$x)),
         ruvg = {
             if (!length(controls) || !all(controls %in% colnames(y)))

@@ -309,8 +309,71 @@
     out
 }
 
-.countMethods <- c("combat_seq", "ruvseq")
-.integrateMethods <- c("harmony", "mnn", "seurat")
+.countMethods <- c("combat_seq", "ruvseq", "mmuphin")
+.integrateMethods <- c("harmony", "mnn", "seurat", "signac")
+
+.plsda <- function(y, batch, cov) {
+    .need("PLSDAbatch")
+    trt <- NULL
+    if (!is.null(cov)) {
+        if (!all(vapply(cov, is.factor, logical(1)))) stop("'plsda_batch' can protect categorical covariates only.")
+        trt <- droplevels(interaction(cov, drop = TRUE))
+        if (nlevels(trt) < 2L) trt <- NULL
+    }
+    # The package's default is balanced weighting; unequal group shares need its weighted version.
+    even <- is.null(trt) || length(unique(as.vector(table(trt, batch)))) == 1L
+    args <- list(X = y, Y.bat = batch, ncomp.bat = nlevels(batch) - 1L, balance = even)
+    if (!is.null(trt)) args <- c(args, list(Y.trt = trt, ncomp.trt = nlevels(trt) - 1L))
+    utils::capture.output(out <- suppressMessages(do.call(PLSDAbatch::PLSDA_batch, args)))
+    out <- out$X.nobatch
+    # Features that hardly vary are dropped by the original and are returned as they were.
+    y[, colnames(out)] <- out
+    y
+}
+
+.beclear <- function(x, batch) {
+    .need("BEclear")
+    if (min(x) < 0 || max(x) > 1) stop("'beclear' needs beta values between 0 and 1.")
+    s <- data.frame(sample_id = colnames(x), batch_id = as.character(batch))
+    x0 <- x
+    utils::capture.output(suppressMessages({
+        e <- BEclear::calcBatchEffects(data = x, samples = s, adjusted = TRUE, method = "fdr")
+        m <- BEclear::calcSummary(e$med, e$pval)
+        if (nrow(m)) {
+            cleared <- BEclear::clearBEgenes(x, s, m)
+            x0 <- BEclear::replaceOutsideValues(BEclear::imputeMissingData(cleared, outputFormat = "", dir = tempdir()))
+        }
+    }))
+    x0[rownames(x), colnames(x), drop = FALSE]
+}
+
+.signac <- function(counts, batch, components) {
+    .need("Signac")
+    .need("Seurat")
+    ids <- colnames(counts)
+    dimnames(counts) <- list(paste0("f", seq_len(nrow(counts))), paste0("c", seq_len(ncol(counts))))
+    m <- methods::as(counts, "CsparseMatrix")
+    b <- as.character(batch)
+    npc <- min(components, nrow(m) - 1L, min(table(b)) - 1L)
+    lsi <- function(i) {
+        s <- Seurat::CreateSeuratObject(m[, i], assay = "peaks")
+        s <- Signac::FindTopFeatures(Signac::RunTFIDF(s, verbose = FALSE), min.cutoff = "q0")
+        Signac::RunSVD(s, n = npc, verbose = FALSE)
+    }
+    parts <- lapply(unique(b), function(l) lsi(which(b == l)))
+    smallest <- min(table(b))
+    # The first component follows sequencing depth, so the original workflow leaves it out.
+    anchors <- Seurat::FindIntegrationAnchors(parts, anchor.features = rownames(m), reduction = "rlsi",
+        dims = 2:npc, k.filter = min(200L, smallest), k.score = min(30L, smallest - 1L), verbose = FALSE)
+    a <- methods::slot(anchors, "anchors")
+    found <- min(vapply(split(a$cell2, paste(a$dataset1, a$dataset2)), function(v) length(unique(v)), 1L))
+    if (found < 6L) stop("Too few matching cells between batches for 'signac'; use \"harmony\" instead.")
+    out <- Seurat::IntegrateEmbeddings(anchors, reductions = lsi(seq_along(b))[["lsi"]], verbose = FALSE,
+        new.reduction.name = "corrected", dims.to.integrate = seq_len(npc), k.weight = min(100L, found - 1L))
+    out <- Seurat::Embeddings(out, "corrected")[colnames(m), 2:npc, drop = FALSE]
+    rownames(out) <- ids
+    out
+}
 
 .seurat <- function(x, batch, components, reduction) {
     .need("Seurat")
@@ -338,6 +401,8 @@
 #'
 #' `combat_seq` uses `sva::ComBat_seq()`. `ruvseq` uses `RUVSeq::RUVs()` when
 #' `replicates` is given and `RUVSeq::RUVg()` otherwise; both need control genes.
+#' `mmuphin` uses `MMUPHin::adjust_batch()`, which allows for the many zeros in
+#' microbiome counts.
 #'
 #' For differential expression, prefer the original counts with batch or the RUV
 #' factors in the model.
@@ -345,7 +410,7 @@
 #' @inheritParams correctBatch
 #' @param x Matrix of raw counts with features in rows, or a
 #'   `SummarizedExperiment`.
-#' @param method "combat_seq" or "ruvseq".
+#' @param method "combat_seq", "ruvseq" or "mmuphin".
 #' @param replicates Name of a column whose equal values mark replicate samples.
 #' @return A matrix of adjusted counts.
 #' @examples
@@ -354,7 +419,7 @@
 #' meta <- data.frame(batch = rep(c("A", "B"), each = 6))
 #' dim(correctCounts(counts, meta))
 #' @export
-correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"), batch = "batch",
+correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq", "mmuphin"), batch = "batch",
                           protected = character(), controls = NULL, replicates = NULL, k = 1L, assay = 1L) {
     method <- match.arg(method)
     d <- .input(x, colData, assay)
@@ -369,6 +434,13 @@ correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"),
     cols <- .columns(d$meta, batch, protected)
     if (checkDesign(d$meta, batch, protected)$status == "confounded")
         stop("Batch and the protected covariates are fully confounded.")
+    if (method == "mmuphin") {
+        .need("MMUPHin")
+        info <- data.frame(batch = cols$batch, row.names = colnames(d$x))
+        if (!is.null(cols$cov)) info <- cbind(info, cols$cov)
+        return(MMUPHin::adjust_batch(d$x, "batch", if (length(protected)) protected, info,
+            control = list(verbose = FALSE, diagnostic_plot = NULL))$feature_abd_adj)
+    }
     mod <- if (is.null(cols$cov)) NULL else .covDesign(cols$cov, ncol(d$x))[, -1L, drop = FALSE]
     storage.mode(d$x) <- "integer"
     utils::capture.output(out <- sva::ComBat_seq(d$x, cols$batch, covar_mod = mod))
@@ -385,10 +457,11 @@ correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"),
 #' @param x Output of [prepareOmics()] for `scrna` or `scatac`. For
 #'   `method = "harmony"`, a cells-by-components matrix also works.
 #' @param colData Cell metadata when `x` is a matrix.
-#' @param method "harmony" (harmony package), "mnn" (`batchelor::fastMNN()`) or
-#'   "seurat" (`Seurat::IntegrateLayers()`).
+#' @param method "harmony" (harmony package), "mnn" (`batchelor::fastMNN()`),
+#'   "seurat" (`Seurat::IntegrateLayers()`) or "signac" (reciprocal LSI for raw
+#'   scATAC peak counts, with cells in columns).
 #' @param batch Name of the batch column.
-#' @param components Number of components for "mnn" and "seurat".
+#' @param components Number of components for "mnn", "seurat" and "signac".
 #' @param reduction Anchor space for "seurat": "rpca" or "cca".
 #' @param theta Harmony mixing strength; NULL keeps its default.
 #' @return A matrix with cells in rows and components in columns.
@@ -399,7 +472,7 @@ correctCounts <- function(x, colData = NULL, method = c("combat_seq", "ruvseq"),
 #'     dim(integrateCells(z, data.frame(batch = rep(c("A", "B"), 50))))
 #' }
 #' @export
-integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn", "seurat"), batch = "batch",
+integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn", "seurat", "signac"), batch = "batch",
                            components = 30L, theta = NULL, reduction = c("rpca", "cca")) {
     method <- match.arg(method)
     reduction <- match.arg(reduction)
@@ -412,6 +485,11 @@ integrateCells <- function(x, colData = NULL, method = c("harmony", "mnn", "seur
         if (is.null(z)) stop("No embedding found; run prepareOmics() with \"scrna\" or \"scatac\" first.")
         if (nrow(z) != length(b)) stop("'x' needs one row per cell.")
         out <- harmony::RunHarmony(z, data.frame(batch = as.character(b)), "batch", theta = theta, verbose = FALSE)
+    } else if (method == "signac") {
+        m <- if (isSe) SummarizedExperiment::assay(x, 1L) else x
+        if (any(m < 0) || any(m != floor(m))) stop("'signac' needs raw peak counts, with cells in columns.")
+        if (ncol(m) != length(b)) stop("'x' needs one column per cell.")
+        out <- .signac(as.matrix(m), b, components)
     } else if (method == "seurat") {
         if (!isSe) stop("'seurat' needs the output of prepareOmics().")
         out <- .seurat(x, b, components, reduction)

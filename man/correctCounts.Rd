@@ -7,7 +7,7 @@
 correctCounts(
   x,
   colData = NULL,
-  method = c("combat_seq", "ruvseq"),
+  method = c("combat_seq", "ruvseq", "mmuphin"),
   batch = "batch",
   protected = character(),
   controls = NULL,
@@ -22,7 +22,7 @@ correctCounts(
 
 \item{colData}{Sample metadata; not needed for a \code{SummarizedExperiment}.}
 
-\item{method}{"combat_seq" or "ruvseq".}
+\item{method}{"combat_seq", "ruvseq" or "mmuphin".}
 
 \item{batch}{Name of the batch column.}
 
@@ -42,6 +42,8 @@ A matrix of adjusted counts.
 \description{
 \code{combat_seq} uses \code{sva::ComBat_seq()}. \code{ruvseq} uses \code{RUVSeq::RUVs()} when
 \code{replicates} is given and \code{RUVSeq::RUVg()} otherwise; both need control genes.
+\code{mmuphin} uses \code{MMUPHin::adjust_batch()}, which allows for the many zeros in
+microbiome counts.
 }
 \details{
 For differential expression, prefer the original counts with batch or the RUV

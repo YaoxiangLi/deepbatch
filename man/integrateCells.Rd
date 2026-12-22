@@ -7,7 +7,7 @@
 integrateCells(
   x,
   colData = NULL,
-  method = c("harmony", "mnn", "seurat"),
+  method = c("harmony", "mnn", "seurat", "signac"),
   batch = "batch",
   components = 30L,
   theta = NULL,
@@ -20,12 +20,13 @@ integrateCells(
 
 \item{colData}{Cell metadata when \code{x} is a matrix.}
 
-\item{method}{"harmony" (harmony package), "mnn" (\code{batchelor::fastMNN()}) or
-"seurat" (\code{Seurat::IntegrateLayers()}).}
+\item{method}{"harmony" (harmony package), "mnn" (\code{batchelor::fastMNN()}),
+"seurat" (\code{Seurat::IntegrateLayers()}) or "signac" (reciprocal LSI for raw
+scATAC peak counts, with cells in columns).}
 
 \item{batch}{Name of the batch column.}
 
-\item{components}{Number of components for "mnn" and "seurat".}
+\item{components}{Number of components for "mnn", "seurat" and "signac".}
 
 \item{theta}{Harmony mixing strength; NULL keeps its default.}
 
