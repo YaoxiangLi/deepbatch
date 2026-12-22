@@ -32,6 +32,7 @@
 #' @param file Output path ending in `.html`.
 #' @param permutations Number of permutations.
 #' @param title Report title.
+#' @param raw Optional matrix of the measured values before imputation, for a map of missing values.
 #' @return The path, invisibly.
 #' @examples
 #' set.seed(1)
@@ -41,7 +42,7 @@
 #' @export
 batchReport <- function(x, file, colData = NULL, batch = "batch", protected = character(), method = "auto",
                         reference = "reference", order = "order", permutations = 999L,
-                        title = "Batch effect report", assay = 1L) {
+                        title = "Batch effect report", raw = NULL, assay = 1L) {
     steps <- if (methods::is(x, "SummarizedExperiment")) S4Vectors::metadata(x)$steps
     d <- .input(x, colData, assay)
     m <- d$meta
@@ -51,7 +52,7 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         note <<- c(note, paste(prefix, conditionMessage(e)))
         NULL
     }
-    res <- tryCatch(correctBatch(d$x, m, method, batch, protected, reference),
+    res <- tryCatch(correctBatch(d$x, m, method, batch, protected, reference, order = order),
         error = fail("No correction was applied."))
     note <- unique(c(note, res$warnings))
     cmp <- tryCatch(compareMethods(d$x, m, batch, protected, reference), error = fail("Method comparison skipped."))
@@ -70,20 +71,44 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         "correction as before."), plotBatchPCA(d$x, m, p, after))
     add("What explains the variation", "Each factor is taken alone, so shares can overlap.",
         plotBatchVariance(d$x, m, batch, few, after), 8.6, 2 + 0.4 * length(few))
+    if (!is.null(raw) && anyNA(raw)) add("Missing values", paste("Features that are missing mostly in one batch",
+        "can look like a batch effect after imputation."), plotMissing(raw[, colnames(d$x), drop = FALSE], m, batch))
     add("Sample distributions", "Bars show the middle half of each sample's values; thin lines cover 10% to 90%.",
         plotBatchRLE(d$x, m, batch, after), 8.6, 4.6)
     add("Value distributions", "Curves that differ between batches suggest shifts in level or spread.",
         plotBatchDensity(d$x, m, batch, after))
     add("Sample correlation", "Blocks along the diagonal show samples resembling their own batch.",
         plotBatchCorrelation(d$x, m, batch, after), 8.6, 4)
+    if (ncol(d$x) <= 120L) add("Sample clustering", "Branches made of one batch show samples resembling their own batch.",
+        plotBatchDendrogram(d$x, m, batch, after), 8.6, 4.6)
+    if (ncol(d$x) >= 200L && requireNamespace("uwot", quietly = TRUE)) add("Map of the samples",
+        "Groups that hold a single batch before correction should mix after it.",
+        plotBatchEmbedding(d$x, m, batch, "umap", after))
+    add("Mean and spread", "Curves that differ between batches mean that batch also changes the spread.",
+        plotMeanVariance(d$x, m, batch, corrected = after))
     add("Features affected", "A peak near zero means that many features differ between batches.",
         plotBatchPvalues(d$x, m, batch, protected), 6, 3.4)
-    if (order %in% names(m) && is.numeric(m[[order]])) add("Run order",
+    add("Most affected features", paste("Samples are grouped by batch. Colours that change at the white lines before",
+        "correction, and no longer do after it, show a reduced batch effect."),
+        plotBatchHeatmap(d$x, m, batch, few, corrected = after, features = 30L), 8.6, if (is.null(after)) 3.8 else 6.4)
+    add("Closest look", "The features most affected by batch, before and after correction.",
+        plotBatchFeatures(d$x, m, NULL, batch, if (length(few) && length(unique(m[[few[1L]]])) <= 8L) few[1L],
+            protected, corrected = after), 8.6, if (is.null(after)) 2.8 else 4.8)
+    timed <- order %in% names(m) && is.numeric(m[[order]])
+    refs <- if (reference %in% names(m)) sum(as.logical(m[[reference]])) else 0L
+    if (timed && refs >= 5L) add("Control chart", paste("Shared reference samples should stay near the centre line.",
+        "Steps between batches or slopes within them are technical."),
+        plotControlChart(d$x, m, NULL, batch, order, reference, after), 8.6, 4.6)
+    if (timed && refs >= 4L) add("Run order", "The feature most affected by batch, in the order samples were run.",
+        plotDrift(d$x, m, NULL, batch, order, reference, after), 8.6, 4.6)
+    else if (timed) add("Run order",
         "The feature most affected by batch, in the order samples were run.",
         plotRunOrder(d$x, m, NULL, batch, order, reference), 8.6, 3)
     if (!is.null(cmp)) add("Method comparison", paste("Each method was estimated on half of the samples and",
         "scored on the other half. Small differences between methods are not meaningful."),
         plotMethodComparison(cmp), 8.6, 2.8)
+    if (!is.null(cmp) && any(!is.na(cmp$biology_kept))) add("Batch removal against biology",
+        "A good method removes batch without losing biology.", plotTradeoff(cmp), 6, 3.8)
     val <- function(a, b) {
         v <- found$table$value[found$table$method == a & found$table$metric %in% b]
         if (length(v)) v else NA_real_

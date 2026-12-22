@@ -13,6 +13,14 @@ plotBatchPCA(se)
 batchReport(se, "report.html", protected = "group")
 ```
 
+Plots return `ggplot` objects; see `?batchPlots` and `?moreBatchPlots`:
+
+```r
+plotBatchHeatmap(se, protected = "group")
+plotBatchEmbedding(se)                      # UMAP, t-SNE or PCoA
+plotControlChart(se)                        # needs run order and shared QC samples
+```
+
 From raw data, start with the preset for your field:
 
 ```r

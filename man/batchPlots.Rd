@@ -14,7 +14,14 @@
 \alias{plotMethodComparison}
 \title{Plots for batch effects}
 \usage{
-plotBatchPCA(x, colData = NULL, by = "batch", corrected = NULL, assay = 1L)
+plotBatchPCA(
+  x,
+  colData = NULL,
+  by = "batch",
+  corrected = NULL,
+  ellipse = FALSE,
+  assay = 1L
+)
 
 plotBatchVariance(
   x,
@@ -77,6 +84,8 @@ plotMethodComparison(comparison)
 
 \item{corrected}{Optional corrected matrix; found automatically in a
 \code{SummarizedExperiment} returned by \code{\link[=correctBatch]{correctBatch()}}.}
+
+\item{ellipse}{Whether to draw the outline expected to hold 95\% of each group.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 

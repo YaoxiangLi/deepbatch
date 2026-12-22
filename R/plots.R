@@ -49,6 +49,7 @@
 #' @param corrected Optional corrected matrix; found automatically in a
 #'   `SummarizedExperiment` returned by [correctBatch()].
 #' @param by Column used for colour.
+#' @param ellipse Whether to draw the outline expected to hold 95% of each group.
 #' @param covariate Covariate to tabulate against batch.
 #' @param feature Feature name; the default is the one most affected by batch.
 #' @param comparison Output of [compareMethods()].
@@ -71,7 +72,7 @@ NULL
 
 #' @rdname batchPlots
 #' @export
-plotBatchPCA <- function(x, colData = NULL, by = "batch", corrected = NULL, assay = 1L) {
+plotBatchPCA <- function(x, colData = NULL, by = "batch", corrected = NULL, ellipse = FALSE, assay = 1L) {
     p <- .pair(x, colData, assay, corrected)
     lab <- .label(p$meta, by)
     d <- .stack(p$sets, function(y) {
@@ -85,6 +86,8 @@ plotBatchPCA <- function(x, colData = NULL, by = "batch", corrected = NULL, assa
     g <- ggplot2::ggplot(d, ggplot2::aes(.data$PC1, .data$PC2, colour = .data$label)) +
         ggplot2::facet_wrap(~set, scales = "free") + .colours(nlevels(lab)) +
         ggplot2::labs(colour = by, shape = by) + .theme()
+    if (ellipse && nlevels(lab) <= length(.pal))
+        g <- g + ggplot2::stat_ellipse(type = "norm", linewidth = 0.4, show.legend = FALSE, na.rm = TRUE)
     if (nlevels(lab) <= length(.shp)) g + ggplot2::geom_point(ggplot2::aes(shape = .data$label), size = 2) +
         ggplot2::scale_shape_manual(values = .shp)
     else g + ggplot2::geom_point(size = 1.5) + ggplot2::guides(colour = "none") +

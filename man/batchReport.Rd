@@ -15,6 +15,7 @@ batchReport(
   order = "order",
   permutations = 999L,
   title = "Batch effect report",
+  raw = NULL,
   assay = 1L
 )
 }
@@ -39,6 +40,8 @@ batchReport(
 \item{permutations}{Number of permutations.}
 
 \item{title}{Report title.}
+
+\item{raw}{Optional matrix of the measured values before imputation, for a map of missing values.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 }

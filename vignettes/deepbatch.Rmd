@@ -54,6 +54,16 @@ plotBatchPCA(se)
 plotBatchPCA(se, by = "group")
 ```
 
+See which features changed, and whether the shared reference samples are now stable.
+
+```{r more-plots, fig.height = 5}
+plotBatchHeatmap(se, protected = "group", features = 25)
+plotControlChart(se)
+```
+
+`?moreBatchPlots` lists the other plots, such as UMAP maps, missing values,
+RSD curves and replicate agreement.
+
 Compare methods on samples that were not used to estimate them.
 
 ```{r compare}

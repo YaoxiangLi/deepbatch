@@ -16,7 +16,8 @@ Imports: ggplot2, jsonlite, limma, methods, S4Vectors, stats,
     SummarizedExperiment, sva, tools, utils
 Suggests: batchCorr, batchelor, BiocParallel, BiocStyle, Harman, harmony, knitr, pmp, proBatch, ranger,
     rmarkdown,
-    RUVSeq, Seurat, SingleCellExperiment, testthat (>= 3.0.0), TIGERr
+    Rtsne, RUVSeq, Seurat, SingleCellExperiment, testthat (>= 3.0.0), TIGERr,
+    uwot
 VignetteBuilder: knitr
 biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,
     Visualization, RNASeq, SingleCell, ATACSeq, Proteomics, Metabolomics,
