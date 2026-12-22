@@ -250,7 +250,8 @@
 }
 
 .detectDefault <- c("adaptive", "variance", "pcr", "dispersion", "silhouette", "feature_f", "feature_scale")
-.detectAll <- c(.detectDefault, "gpca", "kruskal", "energy", "lisi", "knn_rejection")
+.detectAll <- c(.detectDefault, "gpca", "kruskal", "energy", "lisi", "knn_rejection", "classifier", "sva_factors",
+    "change_points", "icc", "snr")
 
 #' Detect batch effects
 #'
@@ -271,6 +272,8 @@
 #'   [listMethods()].
 #' @param permutations Number of permutations.
 #' @param alpha Level used for the overall call.
+#' @param order Run-order column, used by `change_points`.
+#' @param sample Column that is equal for repeats of one sample, used by `icc` and `snr`.
 #' @param assay Assay index or name for a `SummarizedExperiment`.
 #' @return A list of class `BatchDetection` with `table`, `features` (per-feature
 #'   results), `design` and `detected`.
@@ -280,7 +283,8 @@
 #' detectBatch(se, protected = "group", permutations = 99)
 #' @export
 detectBatch <- function(x, colData = NULL, batch = "batch", protected = character(),
-                        methods = NULL, permutations = 999L, alpha = 0.05, assay = 1L) {
+                        methods = NULL, permutations = 999L, alpha = 0.05,
+                        order = "order", sample = "sample", assay = 1L) {
     d <- .input(x, colData, assay)
     y <- t(d$x)
     cols <- .columns(d$meta, batch, protected)
@@ -293,7 +297,15 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
     features <- list()
     pcs <- NULL
     if (any(c("silhouette", "lisi", "knn_rejection") %in% methods)) pcs <- .pca(y)$scores
+    need <- function(column, m) {
+        if (!column %in% names(d$meta)) stop("'", m, "' needs the column '", column, "' in the sample data.")
+        d$meta[[column]]
+    }
     run <- function(m) {
+        if (m == "icc") {
+            features$icc <<- .icc(y, need(sample, m))
+            return(c(median_icc = stats::median(features$icc$icc, na.rm = TRUE)))
+        }
         if (m %in% c("feature_f", "feature_scale", "kruskal")) {
             out <- switch(m, feature_f = .featureF(y, b, cov), feature_scale = .featureScale(y, b),
                 kruskal = .kruskal(y, b))
@@ -315,9 +327,16 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
             energy = .energy(y, b, permutations),
             lisi = c(median_lisi = stats::median(.lisi(pcs, b)),
                 best_possible = 1 / sum((table(b) / length(b))^2)),
-            knn_rejection = c(rejection_rate = .knnReject(pcs, b)))
+            knn_rejection = c(rejection_rate = .knnReject(pcs, b)),
+            classifier = .classifier(y, b, permutations),
+            sva_factors = .hiddenFactors(y, b, cov),
+            change_points = {
+                j <- .jumps(y, need(order, m), permutations, alpha)
+                c(jumps = nrow(j), largest_r2 = max(0, j$r2))
+            },
+            snr = c(decibels = .snr(y, need(sample, m))))
     }
-    free <- c("silhouette", "gpca", "kruskal", "energy", "lisi", "knn_rejection", "feature_scale")
+    free <- c("silhouette", "gpca", "kruskal", "energy", "lisi", "knn_rejection", "feature_scale", "classifier")
     rows <- lapply(methods, function(m) tryCatch({
         v <- run(m)
         data.frame(method = m, metric = names(v), value = unname(v),

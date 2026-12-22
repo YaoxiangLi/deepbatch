@@ -6,10 +6,19 @@ obs$batch <- as.character(obs$batch)
 
 test_that("detection statistics match the Python package", {
     want <- jsonlite::fromJSON(fx("detect.json"))
-    got <- detectBatch(x, obs, protected = "group", methods = "all", permutations = 9)$table
+    got <- detectBatch(x, obs, protected = "group", methods = "all", permutations = 99, order = "run")$table
     got <- got$value[match(paste(want$method, want$metric), paste(got$method, got$metric))]
     names(got) <- paste(want$method, want$metric)
     expect_equal(got, setNames(want$value, names(got)), tolerance = 1e-5)
+})
+
+test_that("replicate and run-order results match the Python package", {
+    got <- detectBatch(x, obs, methods = "icc")$features$icc
+    expect_equal(got$icc, read.csv(fx("icc.csv"))$icc, tolerance = 1e-8)
+    want <- read.csv(fx("jumps.csv"))
+    set.seed(1)
+    expect_equal(changePoints(x, obs, order = "run")[c("position", "after_sample", "r2")],
+        want[c("position", "after_sample", "r2")], tolerance = 1e-8)
 })
 
 test_that("feature tests match the Python package", {

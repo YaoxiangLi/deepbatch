@@ -12,6 +12,8 @@ detectBatch(
   methods = NULL,
   permutations = 999L,
   alpha = 0.05,
+  order = "order",
+  sample = "sample",
   assay = 1L
 )
 }
@@ -31,6 +33,10 @@ detectBatch(
 \item{permutations}{Number of permutations.}
 
 \item{alpha}{Level used for the overall call.}
+
+\item{order}{Run-order column, used by \code{change_points}.}
+
+\item{sample}{Column that is equal for repeats of one sample, used by \code{icc} and \code{snr}.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
 }

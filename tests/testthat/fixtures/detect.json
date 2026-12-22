@@ -113,5 +113,50 @@
   "method": "knn_rejection",
   "metric": "rejection_rate",
   "value": 0.7708333333333334
+ },
+ {
+  "method": "classifier",
+  "metric": "balanced_accuracy",
+  "value": 0.6666666666666666
+ },
+ {
+  "method": "classifier",
+  "metric": "chance",
+  "value": 0.3333333333333333
+ },
+ {
+  "method": "sva_factors",
+  "metric": "factors",
+  "value": 1.0
+ },
+ {
+  "method": "sva_factors",
+  "metric": "share_of_variation",
+  "value": 0.4214479738176358
+ },
+ {
+  "method": "sva_factors",
+  "metric": "batch_r2",
+  "value": 0.8987145370255025
+ },
+ {
+  "method": "change_points",
+  "metric": "jumps",
+  "value": 2.0
+ },
+ {
+  "method": "change_points",
+  "metric": "largest_r2",
+  "value": 0.3448069389641508
+ },
+ {
+  "method": "icc",
+  "metric": "median_icc",
+  "value": 0.3324516123510195
+ },
+ {
+  "method": "snr",
+  "metric": "decibels",
+  "value": 3.856684233782718
  }
 ]
