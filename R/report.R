@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .esc <- function(v) {
     for (p in list(c("&", "&amp;"), c("<", "&lt;"), c(">", "&gt;"), c("\"", "&quot;")))
         v <- gsub(p[1L], p[2L], v, fixed = TRUE)

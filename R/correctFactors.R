@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .sva <- function(x, cov) {
     if (is.null(cov)) stop("'sva' needs protected covariates, so that biology is not mistaken for a hidden factor.")
     mod <- .covDesign(cov, ncol(x))

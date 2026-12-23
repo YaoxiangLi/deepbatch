@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # rliger groups the cells by batch, renames them and resets the session's random numbers. Here the cells carry their
 # position as a name, so that they can go back in order, and the random numbers continue as if nothing had happened.
 .liger <- function(counts, batch, components, lambda, seed, align) {

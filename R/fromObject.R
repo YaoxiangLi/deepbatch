@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 #' Convert objects from other packages
 #'
 #' Turns an object or an AnnData file into a `SummarizedExperiment` whose first assay is the chosen matrix, because the

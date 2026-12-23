@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 #' Generate synthetic omics data
 #'
 #' Draws log2 intensities from random-number generators, with batch shifts, run-order

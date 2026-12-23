@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .plsda <- function(y, batch, cov) {
     .need("PLSDAbatch")
     trt <- NULL

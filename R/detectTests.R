@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # ANOSIM, MMD, variance components, missing values, unusual samples and raw counts.
 
 .permP <- function(stat, code, permutations) {

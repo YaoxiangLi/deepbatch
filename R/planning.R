@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Planning before the first measurement: batches, run order, what a design can show, and power.
 
 .qcs <- function(samples, every) if (every > 0) 1 + ceiling(samples / every) else 0

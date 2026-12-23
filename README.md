@@ -41,4 +41,8 @@ metabolomics on public data.
 Corrected values suit plots, clustering and prediction. To test which features
 differ between groups, keep the original data and put batch in the model.
 
+Assisted-by: Claude Code (Anthropic). Most of the code, tests and documentation was written with this AI tool under the
+direction of the maintainer, who is responsible for the package. The methods `waveica` and `cycombine` are ported from
+WaveICA and cyCombine; `recombat` and `longcombat` follow reComBat and longCombat. Their licences are in `inst/NOTICE`.
+
 Licence: Artistic-2.0.

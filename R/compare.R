@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 #' Compare corrections on held-out samples
 #'
 #' Offsets are estimated on half of the samples and scored on the other half.

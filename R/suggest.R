@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .benchmark <- "deepbatch benchmark on simulated, RNA-seq, proteomics and metabolomics data: "
 .spreadOf <- "deepbatch benchmark, spread of repeated samples in two metabolomics sets: "
 .guidance <- function(paper, doi, on = "")

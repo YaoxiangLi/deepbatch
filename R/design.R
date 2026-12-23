@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 #' Pull a samples-in-columns matrix and metadata out of the supported inputs
 #' @noRd
 .input <- function(x, colData = NULL, assay = 1L, missing = FALSE) {

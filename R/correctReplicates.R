@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # RUV-III, written from the paper; samples in rows. Feature means are kept.
 .ruv3 <- function(y, sets, controls, k) {
     z <- .center(y)

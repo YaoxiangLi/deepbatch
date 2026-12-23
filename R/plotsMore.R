@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .soft <- "#666666"
 .ink <- "#191919"
 .axis <- "#c2c2c2"

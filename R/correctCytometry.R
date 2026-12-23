@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Each marker as z-scores or ranks inside its batch, so that cells of all batches can be clustered together.
 .withinBatches <- function(y, batch, scaling) {
     for (l in levels(batch)) {

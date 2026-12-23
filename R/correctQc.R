@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Local-linear smoothing of QC samples against run order, clamped outside the QC range.
 .qcDrift <- function(y, batch, ref, order) {
     m <- t(vapply(levels(batch), function(b) colMeans(y[batch == b & ref, , drop = FALSE]), numeric(ncol(y))))

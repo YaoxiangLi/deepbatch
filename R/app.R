@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # The point-and-click app. The server only calls exported functions, so that the script it writes gives the same result.
 
 .appTypes <- c("Any other table, already on a log scale" = "generic", "RNA-seq counts" = "rnaseq",

@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Corrections of raw counts by name; see .corrections. Each returns features by samples.
 .countCorrections <- list()
 

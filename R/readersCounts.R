@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Files by sample name, from a folder, a vector of files, or a named vector. The sample name is what comes before the
 # ending that the tool uses. If that leaves no distinct names, as with Salmon's quant.sf, the folders give the names.
 .sampleFiles <- function(source, ending) {

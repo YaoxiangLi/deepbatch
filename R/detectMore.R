@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Ridge regression on batch indicators, with folds that do not depend on the labels.
 .classifier <- function(y, batch, permutations, folds = 5L) {
     code <- as.integer(batch)

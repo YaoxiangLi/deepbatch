@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # The ComBat family. Data have samples in rows here.
 
 # Stops where ComBat cannot work, or would silently do something else.

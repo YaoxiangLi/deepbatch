@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .keep <- function(st, keep, text) {
     if (!any(keep)) stop("No feature passes the filter. Check the data type and the scale of the values.")
     st$steps <- c(st$steps, sprintf("%s: kept %d of %d features.", text, sum(keep), length(keep)))

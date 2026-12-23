@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Written from Gibbons et al. (2018), doi:10.1371/journal.pcbi.1006102.
 .corrections$percentile <- .method("Percentiles of the controls in each batch, for case-control studies",
     function(s, group = NULL, control = "control", spreadZeros = TRUE) {

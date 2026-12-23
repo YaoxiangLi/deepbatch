@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # ConQuR, written from Ling et al. (2022), doi:10.1038/s41467-022-33071-9. For each taxon, a logistic model gives the
 # chance that it is present, and quantile regression the spread of its nonzero counts. Each count keeps its place in
 # this distribution while the batch changes to the reference batch.

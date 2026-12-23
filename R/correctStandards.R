@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Normalisation with internal standards. Values are on a log2 scale, and the standards stay as measured.
 
 .standards <- function(s, id, standards, least = 1L) {

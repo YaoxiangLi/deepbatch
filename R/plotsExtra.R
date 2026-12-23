@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Long names without their middle, but long enough to tell them apart.
 .short <- function(x, most = 24L) {
     x <- as.character(x)

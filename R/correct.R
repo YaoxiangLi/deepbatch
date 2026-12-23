@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Corrections by name. 'run' takes a study (see .study) and its own options, and returns corrected values with
 # samples in rows. A 'note' attribute on the result reaches the user as a warning. The files correct*.R add to it.
 .corrections <- list()

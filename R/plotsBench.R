@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 .mix <- function(colour, other, share) {
     v <- grDevices::col2rgb(c(colour, other))
     grDevices::rgb(t(round(v[, 1L] + share * (v[, 2L] - v[, 1L]))), maxColorValue = 255)

@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # Batches whose cells still have almost no neighbours from other batches. Large data are judged on part of the cells.
 .apart <- function(y, batch) {
     i <- order(batch)[unique(round(seq(1, nrow(y), length.out = min(nrow(y), 1500L))))]

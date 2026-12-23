@@ -1,3 +1,5 @@
+# Assisted-by: Claude Code (Anthropic). Code from other projects is listed in inst/NOTICE.
+
 # What each tool calls its columns and which rows to drop. The Python package has the same file.
 .tableLayout <- function(tool) jsonlite::fromJSON(system.file("layouts.json", package = "deepbatch"))[[tool]]
 
