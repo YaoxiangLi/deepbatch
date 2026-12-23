@@ -52,7 +52,7 @@ found$table[found$table$method %in% c("variance", "feature_f"), 1:3]
 
 ```{r correct}
 se <- correctBatch(se, protected = "group")
-S4Vectors::metadata(se)$deepbatch$reason
+cat(strwrap(S4Vectors::metadata(se)$deepbatch$reason, 75), sep = "\n")
 ```
 
 Each animal was measured in several batches, and its values should agree. The

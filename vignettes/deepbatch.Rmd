@@ -49,7 +49,7 @@ Correct, then look at the result.
 
 ```{r correct}
 se <- correctBatch(se, protected = "group")
-S4Vectors::metadata(se)$deepbatch$reason
+cat(strwrap(S4Vectors::metadata(se)$deepbatch$reason, 75), sep = "\n")
 plotBatchPCA(se)
 plotBatchPCA(se, by = "group")
 ```
