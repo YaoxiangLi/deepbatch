@@ -1,0 +1,1180 @@
+{
+ "excel": {
+  "samples": [
+   "S1",
+   "S2"
+  ],
+  "features": [
+   "F1",
+   "F2"
+  ],
+  "x": [
+   [
+    1.5,
+    2.0
+   ],
+   [
+    null,
+    4.0
+   ]
+  ],
+  "obs": {},
+  "info": {}
+ },
+ "fragpipe": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "P00001",
+   "P00002"
+  ],
+  "x": [
+   [
+    1100.5,
+    2100.0
+   ],
+   [
+    3100.0,
+    null
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "Protein": [
+    "sp|P00001|ONE_HUMAN",
+    "sp|P00002|TWO_HUMAN"
+   ],
+   "Protein ID": [
+    "P00001",
+    "P00002"
+   ],
+   "Entry Name": [
+    "ONE_HUMAN",
+    "TWO_HUMAN"
+   ],
+   "Gene": [
+    "ONE",
+    "TWO"
+   ],
+   "Protein Length": [
+    120,
+    340
+   ],
+   "Organism": [
+    "Homo sapiens",
+    "Homo sapiens"
+   ],
+   "Description": [
+    "First protein",
+    "5\"-nucleotidase"
+   ],
+   "Protein Probability": [
+    1.0,
+    0.999
+   ],
+   "Combined Spectral Count": [
+    9,
+    3
+   ],
+   "Combined Total Spectral Count": [
+    9,
+    3
+   ],
+   "Indistinguishable Proteins": [
+    null,
+    "sp|P00009|NIN_HUMAN"
+   ]
+  }
+ },
+ "fragpipe_counts": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "P00001",
+   "P00002"
+  ],
+  "x": [
+   [
+    4.0,
+    5.0
+   ],
+   [
+    3.0,
+    0.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "Protein": [
+    "sp|P00001|ONE_HUMAN",
+    "sp|P00002|TWO_HUMAN"
+   ],
+   "Protein ID": [
+    "P00001",
+    "P00002"
+   ],
+   "Entry Name": [
+    "ONE_HUMAN",
+    "TWO_HUMAN"
+   ],
+   "Gene": [
+    "ONE",
+    "TWO"
+   ],
+   "Protein Length": [
+    120,
+    340
+   ],
+   "Organism": [
+    "Homo sapiens",
+    "Homo sapiens"
+   ],
+   "Description": [
+    "First protein",
+    "5\"-nucleotidase"
+   ],
+   "Protein Probability": [
+    1.0,
+    0.999
+   ],
+   "Combined Spectral Count": [
+    9,
+    3
+   ],
+   "Combined Total Spectral Count": [
+    9,
+    3
+   ],
+   "Indistinguishable Proteins": [
+    null,
+    "sp|P00009|NIN_HUMAN"
+   ]
+  }
+ },
+ "spectronaut": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "P00001",
+   "P00002;P00009",
+   "P00003"
+  ],
+  "x": [
+   [
+    1000.5,
+    2000.25
+   ],
+   [
+    null,
+    null
+   ],
+   [
+    300.0,
+    400.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "PG.ProteinGroups": [
+    "P00001",
+    "P00002;P00009",
+    "P00003"
+   ],
+   "PG.Genes": [
+    "ONE",
+    "TWO;NIN",
+    "THR"
+   ],
+   "PG.ProteinDescriptions": [
+    "First protein",
+    "Second protein",
+    "Third protein"
+   ]
+  }
+ },
+ "proteome_discoverer": {
+  "samples": [
+   "F1_126",
+   "F1_127N",
+   "F2_126"
+  ],
+  "features": [
+   "P00001",
+   "P00002"
+  ],
+  "x": [
+   [
+    100.5,
+    200.0,
+    50.0
+   ],
+   [
+    300.0,
+    null,
+    70.0
+   ]
+  ],
+  "obs": {
+   "file": [
+    "F1",
+    "F1",
+    "F2"
+   ],
+   "channel": [
+    "126",
+    "127N",
+    "126"
+   ],
+   "type": [
+    "Sample",
+    "Sample",
+    "Control"
+   ],
+   "condition": [
+    "A",
+    "B",
+    "A"
+   ]
+  },
+  "info": {
+   "Checked": [
+    false,
+    false
+   ],
+   "Protein FDR Confidence: Combined": [
+    "High",
+    "High"
+   ],
+   "Master": [
+    "IsMasterProtein",
+    "IsMasterProtein"
+   ],
+   "Accession": [
+    "P00001",
+    "P00002"
+   ],
+   "Description": [
+    "First protein",
+    "Second protein"
+   ],
+   "Contaminant": [
+    false,
+    false
+   ],
+   "Abundance Ratio: (B) / (A)": [
+    1.5,
+    null
+   ],
+   "Abundances (Grouped): A": [
+    150.5,
+    300.0
+   ],
+   "Abundances Count: F1: 126, Sample, A": [
+    3,
+    2
+   ]
+  }
+ },
+ "proteome_discoverer_excel": {
+  "samples": [
+   "F1_126",
+   "F1_127N",
+   "F2_126"
+  ],
+  "features": [
+   "P00001",
+   "P00002"
+  ],
+  "x": [
+   [
+    110.5,
+    190.0,
+    60.0
+   ],
+   [
+    310.0,
+    null,
+    80.0
+   ]
+  ],
+  "obs": {
+   "file": [
+    "F1",
+    "F1",
+    "F2"
+   ],
+   "channel": [
+    "126",
+    "127N",
+    "126"
+   ],
+   "type": [
+    "Sample",
+    "Sample",
+    "Control"
+   ],
+   "condition": [
+    "A",
+    "B",
+    "A"
+   ]
+  },
+  "info": {
+   "Checked": [
+    false,
+    false
+   ],
+   "Protein FDR Confidence: Combined": [
+    "High",
+    "High"
+   ],
+   "Master": [
+    "Master Protein",
+    "Master Protein"
+   ],
+   "Accession": [
+    "P00001",
+    "P00002"
+   ],
+   "Description": [
+    "First protein",
+    "Second protein"
+   ],
+   "Contaminant": [
+    false,
+    false
+   ],
+   "Abundance Ratio: (B) / (A)": [
+    1.5,
+    null
+   ],
+   "Abundances (Grouped): A": [
+    150.5,
+    300.0
+   ],
+   "Abundances Count: F1: 126, Sample, A": [
+    3,
+    2
+   ]
+  }
+ },
+ "skyline": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "PEPC[+57]TIDEK_2",
+   "PEPC[+57]TIDEK_3",
+   "LGGNEQVTR_2"
+  ],
+  "x": [
+   [
+    150.5,
+    200.0
+   ],
+   [
+    30.0,
+    null
+   ],
+   [
+    70.0,
+    null
+   ]
+  ],
+  "obs": {
+   "Condition": [
+    "A",
+    "B"
+   ],
+   "BioReplicate": [
+    1,
+    2
+   ],
+   "File Name": [
+    "A_1.raw",
+    "B_1.raw"
+   ]
+  },
+  "info": {
+   "Protein Name": [
+    "sp|P00001|ONE",
+    "sp|P00001|ONE",
+    "iRT"
+   ],
+   "Peptide Modified Sequence": [
+    "PEPC[+57]TIDEK",
+    "PEPC[+57]TIDEK",
+    "LGGNEQVTR"
+   ],
+   "Precursor Charge": [
+    2,
+    3,
+    2
+   ],
+   "Isotope Label Type": [
+    "light",
+    "light",
+    "light"
+   ],
+   "Standard Type": [
+    null,
+    null,
+    "iRT"
+   ]
+  }
+ },
+ "skyline_molecules": {
+  "samples": [
+   "QC_1",
+   "S_1"
+  ],
+  "features": [
+   "Alanine_[M+H]+",
+   "Serine_[M+H]+"
+  ],
+  "x": [
+   [
+    1000.5,
+    900.0
+   ],
+   [
+    300.0,
+    null
+   ]
+  ],
+  "obs": {
+   "Replicate Name": [
+    "QC_1",
+    "S_1"
+   ],
+   "Sample Type": [
+    "Quality Control",
+    "Unknown"
+   ],
+   "Acquired Time": [
+    "2024-01-01 10:00",
+    "2024-01-01 10:20"
+   ]
+  },
+  "info": {
+   "Molecule List Name": [
+    "Amino acids",
+    "Amino acids"
+   ],
+   "Molecule Name": [
+    "Alanine",
+    "Serine"
+   ],
+   "Precursor Adduct": [
+    "[M+H]+",
+    "[M+H]+"
+   ]
+  }
+ },
+ "msstats": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "PEPTIDEK_2_L",
+   "PEPTIDEK_2_H"
+  ],
+  "x": [
+   [
+    100.0,
+    null
+   ],
+   [
+    1000.0,
+    1100.0
+   ]
+  ],
+  "obs": {
+   "Condition": [
+    "A",
+    "B"
+   ],
+   "BioReplicate": [
+    1,
+    2
+   ],
+   "Run": [
+    "A_1",
+    "B_1"
+   ]
+  },
+  "info": {
+   "ProteinName": [
+    "P00001",
+    "P00001"
+   ],
+   "PeptideSequence": [
+    "PEPTIDEK",
+    "PEPTIDEK"
+   ],
+   "PrecursorCharge": [
+    2,
+    2
+   ],
+   "IsotopeLabelType": [
+    "L",
+    "H"
+   ]
+  }
+ },
+ "mzmine": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "1",
+   "2"
+  ],
+  "x": [
+   [
+    5000.5,
+    6000.0
+   ],
+   [
+    null,
+    3500.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "row ID": [
+    1,
+    2
+   ],
+   "row m/z": [
+    120.0655,
+    166.0863
+   ],
+   "row retention time": [
+    1.25,
+    3.5
+   ]
+  }
+ },
+ "mzmine_modular": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "1",
+   "2"
+  ],
+  "x": [
+   [
+    1000.0,
+    2000.0
+   ],
+   [
+    null,
+    700.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "id": [
+    1,
+    2
+   ],
+   "mz": [
+    120.0655,
+    166.0863
+   ],
+   "rt": [
+    1.25,
+    3.5
+   ],
+   "charge": [
+    1,
+    1
+   ],
+   "area": [
+    6000,
+    3500
+   ],
+   "height": [
+    2000,
+    700
+   ],
+   "spectral_db_matches:compound_name": [
+    "Phenylalanine, fragment",
+    null
+   ]
+  }
+ },
+ "xcms": {
+  "samples": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "features": [
+   "FT1",
+   "FT2"
+  ],
+  "x": [
+   [
+    5000.5,
+    5100.0,
+    6000.0
+   ],
+   [
+    3500.0,
+    null,
+    3700.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "feature": [
+    "FT1",
+    "FT2"
+   ],
+   "mzmed": [
+    120.0655,
+    166.0863
+   ],
+   "mzmin": [
+    120.065,
+    166.086
+   ],
+   "mzmax": [
+    120.066,
+    166.087
+   ],
+   "rtmed": [
+    75.1,
+    210.4
+   ],
+   "rtmin": [
+    74.2,
+    209.0
+   ],
+   "rtmax": [
+    76.3,
+    212.0
+   ],
+   "npeaks": [
+    3,
+    2
+   ],
+   "A": [
+    2,
+    1
+   ],
+   "B": [
+    1,
+    1
+   ],
+   "peakidx": [
+    "1, 5, 9",
+    "2, 10"
+   ],
+   "ms_level": [
+    1,
+    1
+   ]
+  }
+ },
+ "progenesis": {
+  "samples": [
+   "A_1",
+   "A_2",
+   "B_1"
+  ],
+  "features": [
+   "1.25_120.0655m/z",
+   "3.50_165.0790n"
+  ],
+  "x": [
+   [
+    5000.5,
+    5100.0,
+    6000.0
+   ],
+   [
+    null,
+    3400.0,
+    3500.0
+   ]
+  ],
+  "obs": {
+   "class": [
+    "A",
+    "A",
+    "B"
+   ]
+  },
+  "info": {
+   "Compound": [
+    "1.25_120.0655m/z",
+    "3.50_165.0790n"
+   ],
+   "Neutral mass (Da)": [
+    null,
+    165.079
+   ],
+   "m/z": [
+    120.0655,
+    166.0863
+   ],
+   "Charge": [
+    1,
+    1
+   ],
+   "Retention time (min)": [
+    1.25,
+    3.5
+   ],
+   "Checked": [
+    "True",
+    "False"
+   ],
+   "Accepted Description": [
+    "Phenylalanine, fragment",
+    null
+   ]
+  }
+ },
+ "featurecounts": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "G1",
+   "G2"
+  ],
+  "x": [
+   [
+    98.0,
+    196.0
+   ],
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "Geneid": [
+    "G1",
+    "G2"
+   ],
+   "Chr": [
+    "chr1;chr1",
+    "chr2"
+   ],
+   "Start": [
+    "100;500",
+    "50"
+   ],
+   "End": [
+    "200;700",
+    "90"
+   ],
+   "Strand": [
+    "+;+",
+    "-"
+   ],
+   "Length": [
+    302,
+    41
+   ],
+   "gene_name": [
+    "ONE",
+    "TWO"
+   ]
+  }
+ },
+ "star": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "G1",
+   "G2",
+   "G3"
+  ],
+  "x": [
+   [
+    98.0,
+    196.0
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    49.0,
+    98.0
+   ]
+  ],
+  "obs": {
+   "N_unmapped": [
+    10.0,
+    10.0
+   ],
+   "N_multimapping": [
+    5.0,
+    5.0
+   ],
+   "N_noFeature": [
+    4.0,
+    4.0
+   ],
+   "N_ambiguous": [
+    1.0,
+    1.0
+   ]
+  },
+  "info": {}
+ },
+ "htseq": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "G1",
+   "G2",
+   "G3"
+  ],
+  "x": [
+   [
+    98.0,
+    196.0
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    49.0,
+    98.0
+   ]
+  ],
+  "obs": {
+   "no_feature": [
+    4,
+    8
+   ],
+   "ambiguous": [
+    1,
+    1
+   ],
+   "too_low_aQual": [
+    0,
+    0
+   ],
+   "not_aligned": [
+    10,
+    10
+   ],
+   "alignment_not_unique": [
+    5,
+    5
+   ]
+  },
+  "info": {}
+ },
+ "salmon": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "T1.1",
+   "T2.3",
+   "T3.1"
+  ],
+  "x": [
+   [
+    60.0,
+    120.0
+   ],
+   [
+    40.0,
+    79.0
+   ],
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "obs": {},
+  "info": {}
+ },
+ "salmon_genes": {
+  "samples": [
+   "A_1",
+   "B_1"
+  ],
+  "features": [
+   "G1",
+   "G2"
+  ],
+  "x": [
+   [
+    100.0,
+    200.0
+   ],
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "obs": {},
+  "info": {}
+ },
+ "tenx_h5": {
+  "samples": [
+   "AAAC-1",
+   "AAAG-1"
+  ],
+  "features": [
+   "ENSG01",
+   "ENSG02",
+   "chr1:100-200"
+  ],
+  "x": [
+   [
+    5,
+    0
+   ],
+   [
+    0,
+    7
+   ],
+   [
+    2,
+    0
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "id": [
+    "ENSG01",
+    "ENSG02",
+    "chr1:100-200"
+   ],
+   "name": [
+    "ONE",
+    "TWO",
+    "chr1:100-200"
+   ],
+   "feature_type": [
+    "Gene Expression",
+    "Gene Expression",
+    "Peaks"
+   ],
+   "genome": [
+    "GRCh38",
+    "GRCh38",
+    "GRCh38"
+   ]
+  }
+ },
+ "tenx_folder": {
+  "samples": [
+   "AAAC-1",
+   "AAAG-1"
+  ],
+  "features": [
+   "ENSG01",
+   "ENSG02"
+  ],
+  "x": [
+   [
+    5,
+    0
+   ],
+   [
+    0,
+    7
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "id": [
+    "ENSG01",
+    "ENSG02"
+   ],
+   "name": [
+    "ONE",
+    "TWO"
+   ],
+   "feature_type": [
+    "Gene Expression",
+    "Gene Expression"
+   ]
+  }
+ },
+ "tenx_atac": {
+  "samples": [
+   "AAAC-1",
+   "AAAG-1"
+  ],
+  "features": [
+   "chr1:100-200",
+   "chr2:30-90"
+  ],
+  "x": [
+   [
+    4,
+    0
+   ],
+   [
+    0,
+    6
+   ]
+  ],
+  "obs": {},
+  "info": {
+   "id": [
+    "chr1:100-200",
+    "chr2:30-90"
+   ],
+   "name": [
+    "chr1:100-200",
+    "chr2:30-90"
+   ],
+   "feature_type": [
+    "Peaks",
+    "Peaks"
+   ]
+  }
+ },
+ "biom_json": {
+  "samples": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "features": [
+   "OTU1",
+   "OTU2"
+  ],
+  "x": [
+   [
+    12.0,
+    0.0,
+    3.0
+   ],
+   [
+    0.0,
+    40.0,
+    0.0
+   ]
+  ],
+  "obs": {
+   "site": [
+    "gut",
+    "gut",
+    "skin"
+   ]
+  },
+  "info": {
+   "taxonomy": [
+    "k__Bacteria; p__Firmicutes; g__Lactobacillus",
+    "k__Bacteria; p__Bacteroidetes"
+   ]
+  }
+ },
+ "biom_hdf5": {
+  "samples": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "features": [
+   "OTU1",
+   "OTU2"
+  ],
+  "x": [
+   [
+    12.0,
+    0.0,
+    3.0
+   ],
+   [
+    0.0,
+    40.0,
+    0.0
+   ]
+  ],
+  "obs": {
+   "site": [
+    "gut",
+    "gut",
+    "skin"
+   ]
+  },
+  "info": {
+   "taxonomy": [
+    "k__Bacteria; p__Firmicutes; g__Lactobacillus",
+    "k__Bacteria; p__Bacteroidetes"
+   ]
+  }
+ },
+ "qiime2": {
+  "samples": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "features": [
+   "OTU1",
+   "OTU2"
+  ],
+  "x": [
+   [
+    12.0,
+    0.0,
+    3.0
+   ],
+   [
+    0.0,
+    40.0,
+    0.0
+   ]
+  ],
+  "obs": {
+   "batch": [
+    1,
+    1,
+    2
+   ],
+   "age": [
+    31.5,
+    40.0,
+    50.0
+   ]
+  },
+  "info": {
+   "taxonomy": [
+    "k__Bacteria; p__Firmicutes; g__Lactobacillus",
+    "k__Bacteria; p__Bacteroidetes"
+   ],
+   "Confidence": [
+    0.99,
+    0.87
+   ]
+  }
+ }
+}

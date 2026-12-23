@@ -17,5 +17,8 @@
 * `correctCounts(method = "conqur")` for microbiome counts, and `percentile` normalisation for case-control studies.
 * `scmerge` (scMerge2) for log-expression of single cells, with stable genes as controls.
 * `integrateCells(method = "liger")` through rliger, with quantile or centroid alignment.
+* Readers for FragPipe, Spectronaut, Proteome Discoverer, Skyline, MSstats, MZmine, XCMS, Progenesis, STAR, HTSeq,
+  Salmon, 10x files and folders, BIOM, QIIME 2 exports and FCS files, and `fromObject()` for Seurat, phyloseq,
+  MultiAssayExperiment and other objects and `.h5ad` files.
 * More methods say when their result needs care, for example when QC precision looks better than it is.
 * `listMethods()` also shows scANVI, which runs in the Python package, and says why scGen is not available.

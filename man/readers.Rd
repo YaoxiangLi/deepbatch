@@ -5,34 +5,97 @@
 \alias{readOmicsTable}
 \alias{readMaxQuant}
 \alias{readDiann}
+\alias{readFragPipe}
+\alias{readSpectronaut}
+\alias{readProteomeDiscoverer}
+\alias{readSkyline}
 \alias{readMsdial}
-\title{Read omics tables}
+\alias{readMzmine}
+\alias{readXcms}
+\alias{readProgenesis}
+\title{Read tables from proteomics and metabolomics software}
 \usage{
-readOmicsTable(path, metadata = NULL)
+readOmicsTable(
+  path,
+  metadata = NULL,
+  samples = c("columns", "rows"),
+  idColumn = 1L,
+  sheet = 1L
+)
 
 readMaxQuant(path, quantity = "LFQ intensity")
 
 readDiann(path)
 
+readFragPipe(path, quantity = "MaxLFQ Intensity")
+
+readSpectronaut(path, quantity = "PG.Quantity")
+
+readProteomeDiscoverer(path, quantity = "Abundance", sheet = 1L)
+
+readSkyline(path, quantity = NULL)
+
 readMsdial(path)
+
+readMzmine(path, quantity = "area")
+
+readXcms(path, samples = NULL)
+
+readProgenesis(path, quantity = "Normalised abundance")
 }
 \arguments{
-\item{path}{A CSV or tab-separated file with features in rows.}
+\item{path}{Path of the file.}
 
-\item{metadata}{Optional file with sample names in the first column.}
+\item{metadata}{Optional file with a table of the samples, with sample names in the first column.}
 
-\item{quantity}{MaxQuant column prefix, such as "LFQ intensity" or "iBAQ".}
+\item{samples}{For \code{readOmicsTable()}, whether samples are in "columns" or in "rows". For \code{readXcms()}, the names of
+the sample columns, in case the automatic choice is wrong.}
+
+\item{idColumn}{Name or number of the column with the feature names or, with samples in rows, the sample names.}
+
+\item{sheet}{Name or number of the sheet in an Excel workbook.}
+
+\item{quantity}{The values to read, as the tool names them. MaxQuant: "LFQ intensity", "Intensity" or "iBAQ".
+FragPipe: "MaxLFQ Intensity", "Intensity" or "Spectral Count". Spectronaut: "PG.Quantity" or another column of the
+report. Proteome Discoverer: "Abundance", "Abundances (Normalized)" or "Abundances (Scaled)". MZmine: "area" or
+"height". Progenesis: "Normalised abundance" or "Raw abundance". Skyline: any column; the default is the first of
+Area, Intensity, Total Area and Normalized Area.}
 }
 \value{
-A \code{SummarizedExperiment} with an assay named \code{raw}.
+A \code{SummarizedExperiment} with the values in an assay named \code{raw}.
 }
 \description{
-Readers for a plain matrix and for exports from MaxQuant
-(\code{proteinGroups.txt}), DIA-NN (\code{report.pg_matrix.tsv}) and MS-DIAL
-(alignment result). Zero intensities from mass-spectrometry tools become
-missing values.
+Each reader takes the file that the tool writes and keeps what the file says about samples and features.
+\code{readOmicsTable()} reads a plain matrix from any source. Files may be CSV or tab-separated text, also with a decimal
+comma or compressed with gzip, or Excel workbooks (needs readxl).
+}
+\details{
+Zero intensities become missing values, because these tools write zero for "not detected". Counts keep their zeros.
+\itemize{
+\item \code{readMaxQuant()}: \code{proteinGroups.txt}, without decoys, contaminants and proteins known only from a modified site.
+\item \code{readDiann()}: \code{report.pg_matrix.tsv}, or the matrix of genes or precursors.
+\item \code{readFragPipe()}: \code{combined_protein.tsv}, without decoys and contaminants.
+\item \code{readSpectronaut()}: a pivot report, whose sample columns look like \verb{[1] run.raw.PG.Quantity}.
+\item \code{readProteomeDiscoverer()}: the protein table, saved as text or Excel. Contaminants are dropped, and so are
+proteins that are not master proteins, because many repeat the values of their master protein. Samples are named
+by file and channel, such as \code{F1} or \code{F1_127N}.
+\item \code{readSkyline()}: a Skyline report or MSstats input, which are long tables with one row per transition, precursor or
+peptide and run. Peak areas are added up for each peptide or molecule and charge.
+\item \code{readMsdial()}: the alignment result of MS-DIAL.
+\item \code{readMzmine()}: the feature table (CSV) of any MZmine version.
+\item \code{readXcms()}: feature values saved as CSV, with or without the feature definitions. Sample columns are those named
+like raw files or, without such names, the number columns that XCMS does not explain.
+\item \code{readProgenesis()}: the compound table (CSV) of Progenesis QI. The condition of each run goes to the column
+\code{class} of the sample data.
+}
 }
 \examples{
+example <- function(name) system.file("extdata", name, package = "deepbatch")
+se <- readFragPipe(example("fragpipe.tsv"))
+SummarizedExperiment::assay(se)
+SummarizedExperiment::colData(readSkyline(example("skyline.csv")))
+readMzmine(example("mzmine.csv"), quantity = "height")
+
 f <- tempfile(fileext = ".csv")
 writeLines(c("id,a,b", "g1,1,2", "g2,3,4"), f)
 readOmicsTable(f)

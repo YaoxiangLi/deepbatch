@@ -89,8 +89,11 @@ S4Vectors::metadata(prepared)$steps
 
 Presets also cover ATAC-seq, scRNA-seq, scATAC-seq, proteomics, metabolomics,
 methylation, microarray, microbiome and cytometry data. `readMaxQuant()`, `readDiann()` and
-`readMsdial()` read the usual exports. Use `correctCounts()` when a tool needs
-counts, and `integrateCells()` for single-cell embeddings.
+`readMsdial()` read the usual exports. There are more readers for proteomics and
+metabolomics (`?readers`), RNA-seq (`?readCounts`), 10x data (`?read10x`), BIOM
+(`?readBiom`) and FCS files (`?readFcs`), and `fromObject()` converts Seurat,
+phyloseq and other objects. Use `correctCounts()` when a tool needs counts, and
+`integrateCells()` for single-cell embeddings.
 
 # Choosing a method
 
