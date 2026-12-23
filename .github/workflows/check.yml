@@ -16,7 +16,7 @@ jobs:
           path: deepbatch
       - name: Install dependencies
         run: |
-          Rscript -e 'install.packages("remotes")' -e 'BiocManager::install(c("BiocCheck", "rcmdcheck", remotes::local_package_deps("deepbatch", dependencies = TRUE)), ask = FALSE, update = FALSE)'
+          Rscript -e 'options(Ncpus = 4)' -e 'install.packages("remotes")' -e 'BiocManager::install(c("BiocCheck", "rcmdcheck", remotes::local_package_deps("deepbatch", dependencies = TRUE)), ask = FALSE, update = FALSE)'
       - name: R CMD check
         env:
           _R_CHECK_FORCE_SUGGESTS_: "false"
