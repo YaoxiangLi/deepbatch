@@ -21,7 +21,8 @@ test_that("BEclear changes only the affected methylation values", {
     x[1:5, b == "c"] <- x[1:5, b == "c"] + 0.3
     got <- correctBatch(x, data.frame(batch = b), "beclear")$corrected
     expect_equal(got[6:60, ], x[6:60, ])
-    expect_equal(got[, b != "c"], x[, b != "c"])
+    # From version 2.29.2 BEclear also reports batch b, which lies below the mean of the others because of c.
+    expect_equal(got[, b == "a"], x[, b == "a"])
     expect_lt(mean(got[1:5, b == "c"]), mean(x[1:5, b == "c"]) - 0.1)
     expect_error(correctBatch(x * 10, data.frame(batch = b), "beclear"), "between 0 and 1")
 })
