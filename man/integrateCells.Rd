@@ -20,15 +20,19 @@ integrateCells(
 \item{colData}{Cell metadata when \code{x} is a matrix.}
 
 \item{method}{"harmony" (harmony package), "mnn" (\code{batchelor::fastMNN()}),
-"seurat" (\code{Seurat::IntegrateLayers()}) or "signac" (reciprocal LSI for raw
-scATAC peak counts, with cells in columns).}
+"seurat" (\code{Seurat::IntegrateLayers()}), "signac" (reciprocal LSI for raw
+scATAC peak counts, with cells in columns) or "liger" (rliger, for raw
+counts with cells in columns).}
 
 \item{batch}{Name of the batch column.}
 
-\item{components}{Number of components for "mnn", "seurat" and "signac".}
+\item{components}{Number of components for all methods but "harmony".}
 
 \item{...}{Settings of the method: \code{theta} (mixing strength) for "harmony",
-where NULL keeps its default, and \code{reduction} ("rpca" or "cca") for "seurat".}
+where NULL keeps its default, and \code{reduction} ("rpca" or "cca") for "seurat".
+"liger" takes \code{lambda} (higher values penalise what is specific to one batch
+more), \code{seed}, and \code{align}: "quantileNorm", the default of rliger, or
+"centroidAlign", which is safer when a batch has fewer than 200 cells.}
 }
 \value{
 A matrix with cells in rows and components in columns.

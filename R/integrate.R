@@ -100,12 +100,16 @@
 #'   `method = "harmony"`, a cells-by-components matrix also works.
 #' @param colData Cell metadata when `x` is a matrix.
 #' @param method "harmony" (harmony package), "mnn" (`batchelor::fastMNN()`),
-#'   "seurat" (`Seurat::IntegrateLayers()`) or "signac" (reciprocal LSI for raw
-#'   scATAC peak counts, with cells in columns).
+#'   "seurat" (`Seurat::IntegrateLayers()`), "signac" (reciprocal LSI for raw
+#'   scATAC peak counts, with cells in columns) or "liger" (rliger, for raw
+#'   counts with cells in columns).
 #' @param batch Name of the batch column.
-#' @param components Number of components for "mnn", "seurat" and "signac".
+#' @param components Number of components for all methods but "harmony".
 #' @param ... Settings of the method: `theta` (mixing strength) for "harmony",
 #'   where NULL keeps its default, and `reduction` ("rpca" or "cca") for "seurat".
+#'   "liger" takes `lambda` (higher values penalise what is specific to one batch
+#'   more), `seed`, and `align`: "quantileNorm", the default of rliger, or
+#'   "centroidAlign", which is safer when a batch has fewer than 200 cells.
 #' @return A matrix with cells in rows and components in columns.
 #' @examples
 #' if (requireNamespace("harmony", quietly = TRUE)) {

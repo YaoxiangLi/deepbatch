@@ -16,5 +16,6 @@
 * `combat` can adjust to a reference batch, correct shifts only and use nonparametric priors. New: `recombat` for covariates that overlap with each other or with batch, and `longcombat` for repeated samples of the same subjects.
 * `correctCounts(method = "conqur")` for microbiome counts, and `percentile` normalisation for case-control studies.
 * `scmerge` (scMerge2) for log-expression of single cells, with stable genes as controls.
+* `integrateCells(method = "liger")` through rliger, with quantile or centroid alignment.
 * More methods say when their result needs care, for example when QC precision looks better than it is.
 * `listMethods()` also shows scANVI, which runs in the Python package, and says why scGen is not available.
