@@ -95,7 +95,11 @@ test_that("cells are integrated, or a warning is given", {
     pr <- prepareOmics(t(z + 10 + outer(b, rnorm(8, sd = 0.8))), m, "generic")
     expect_gt(median(deepbatch:::.lisi(integrateCells(pr, method = "mnn", components = 5), factor(b))), 1.5)
     skip_if_not_installed("Seurat")
+    # The limit of the future package must not stop it, and stays as it was.
+    old <- options(future.globals.maxSize = 10)
+    on.exit(options(old))
     s <- suppressWarnings(integrateCells(pr, method = "seurat", components = 5))
+    expect_identical(getOption("future.globals.maxSize"), 10)
     expect_identical(rownames(s), colnames(pr))
     expect_gt(median(deepbatch:::.lisi(s, factor(b))), 1.5)
     # Few matching cells used to stop with an error from inside Seurat.

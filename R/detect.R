@@ -353,7 +353,9 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
         v <- run(m)
         data.frame(method = m, metric = names(v), value = unname(v),
             status = ifelse(is.finite(v), "ok", "undefined"),
-            note = if (length(protected) && m %in% free) "not adjusted for protected covariates" else "")
+            note = paste(c(if (length(protected) && m %in% free) "not adjusted for protected covariates",
+                if (m == "feature_scale" && min(table(b)) < 10L) "often wrong with fewer than ten samples in a batch"),
+                collapse = "; "))
     }, error = function(e) data.frame(method = m, metric = NA_character_, value = NA_real_,
         status = "ineligible", note = conditionMessage(e))))
     tab <- do.call(rbind, rows)

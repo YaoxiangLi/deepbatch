@@ -1,6 +1,9 @@
 .signac <- function(counts, batch, components) {
     .need("Signac")
     .need("Seurat")
+    # Seurat passes the data on through the future package, which stops at 500 MB unless told otherwise.
+    old <- options(future.globals.maxSize = Inf)
+    on.exit(options(old))
     ids <- colnames(counts)
     dimnames(counts) <- list(paste0("f", seq_len(nrow(counts))), paste0("c", seq_len(ncol(counts))))
     m <- methods::as(counts, "CsparseMatrix")
@@ -28,6 +31,9 @@
 
 .seurat <- function(x, batch, components, reduction) {
     .need("Seurat")
+    # Seurat passes the data on through the future package, which stops at 500 MB unless told otherwise.
+    old <- options(future.globals.maxSize = Inf)
+    on.exit(options(old))
     m <- SummarizedExperiment::assay(x, 1L)
     ids <- colnames(m)
     # Seurat rejects underscores in feature names, which would otherwise be renamed with a warning.

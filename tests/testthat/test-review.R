@@ -104,3 +104,11 @@ test_that("the app keeps results and settings together", {
         expect_null(result())
     })
 })
+
+test_that("the spread test warns in small batches", {
+    x <- matrix(sin(seq_len(600)^2), 30, dimnames = list(paste0("f", 1:30), paste0("s", 1:20)))
+    note <- function(n) detectBatch(x[, seq_len(2 * n)], data.frame(batch = rep(c("a", "b"), each = n)),
+        methods = "feature_scale")$table$note[1]
+    expect_match(note(6), "fewer than ten")
+    expect_identical(note(10), "")
+})
