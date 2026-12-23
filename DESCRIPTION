@@ -1,6 +1,6 @@
 Package: deepbatch
 Title: Detection, Correction and Reporting of Batch Effects in Omics Data
-Version: 0.99.0
+Version: 0.99.1
 Authors@R: person("Yaoxiang", "Li", email = "liyaoxiang@outlook.com", role = c("aut", "cre"))
 Description: Detects, corrects and reports batch effects in molecular
     measurements such as bulk and single-cell RNA-seq, chromatin accessibility,

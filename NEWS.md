@@ -1,3 +1,7 @@
+# deepbatch 0.99.1
+
+* `correctBatch(method = "tiger")` now warns about too few QC samples on Windows too.
+
 # deepbatch 0.99.0
 
 * `suggestMethods()` lists the corrections that suit a study and can run now, with the reason and the evidence for each. `citeMethods()` gives references as text or BibTeX, reports cite the methods they used, and `listMethods()` says when each method suits and when to avoid it.

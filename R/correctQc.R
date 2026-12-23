@@ -47,17 +47,14 @@
     d <- data.frame(id = colnames(x), type = ifelse(ref, "QC", "Sample"), b = as.character(batch), order = order,
         t(2^x), check.names = FALSE)
     names(d)[-(1:4)] <- paste0("f", seq_len(nrow(x)))
-    few <- FALSE
-    # The forests repeat one warning per feature when QC samples are few; report it once.
+    # TIGER trains on four fifths of the QC samples of a batch. With five or fewer left, its forests complain once per
+    # feature, but not on Windows, where they run in another process. So count the samples, and say it once.
     utils::capture.output(r <- withCallingHandlers(suppressMessages(TIGERr::run_TIGER(d, d[ref, ], "id", "type",
         "b", "order", parallel.cores = 1)), warning = function(w) {
-        if (grepl("five or fewer unique values", conditionMessage(w))) {
-            few <<- TRUE
-            invokeRestart("muffleWarning")
-        }
+        if (grepl("five or fewer unique values", conditionMessage(w))) invokeRestart("muffleWarning")
     }))
-    if (few) warning("TIGER had very few QC samples to learn from in some batches; treat the result with care.",
-        call. = FALSE)
+    if (any(table(d$b[ref]) < 8L))
+        warning("TIGER had very few QC samples to learn from in some batches; treat the result with care.", call. = FALSE)
     out <- log2(t(as.matrix(r[match(d$id, r$id), names(d)[-(1:4)]])))
     dimnames(out) <- dimnames(x)
     out
