@@ -153,19 +153,13 @@
         shiny::validate(conditionMessage(e))
     })
     quiet <- function(expr) withCallingHandlers(expr, warning = function(w) invokeRestart("muffleWarning"))
-    seeded <- function(expr, with = seed()) .keepRandom({
-        set.seed(with)
-        expr
-    })
+    seeded <- function(expr, with = seed()) withr::with_seed(with, expr)
     seed <- shiny::reactive({
         v <- suppressWarnings(as.integer(input$seed))
         if (length(v) != 1L || is.na(v)) 1L else v
     })
     loaded <- shiny::reactive({
-        if (identical(input$source, "example")) return(.keepRandom({
-            set.seed(1)
-            syntheticOmics()
-        }))
+        if (identical(input$source, "example")) return(withr::with_seed(1, syntheticOmics()))
         shiny::validate(shiny::need(input$table, "Choose the file with your measurements."),
             shiny::need(input$samples, "Choose the sample table. It needs a column with the batch of every sample."))
         tryCatch(quiet(readOmicsTable(input$table$datapath, input$samples$datapath, input$layout)), error = function(e) {
@@ -381,6 +375,7 @@
 batchApp <- function(maxSize = 2000) {
     .need("shiny")
     .need("bslib")
+    .need("withr")
     shiny::shinyApp(.appUi(), .appServer, onStart = function() {
         old <- options(shiny.maxRequestSize = maxSize * 1024^2)
         shiny::onStop(function() options(old))

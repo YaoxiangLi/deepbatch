@@ -10,6 +10,8 @@ Description: Detects, corrects and reports batch effects in molecular
     experimental corrections, compares them on held-out samples, and writes a
     self-contained HTML report.
 License: Artistic-2.0
+URL: https://github.com/YaoxiangLi/deepbatch
+BugReports: https://github.com/YaoxiangLi/deepbatch/issues
 Encoding: UTF-8
 Depends: R (>= 4.5.0)
 Imports: ggplot2, grDevices, grid, jsonlite, limma, methods, S4Vectors, stats,
@@ -20,7 +22,7 @@ Suggests: batchCorr, batchelor, BEclear, Biobase, BiocParallel, BiocStyle,
     proBatch, quantreg, ranger, readxl, rhdf5, rliger, rmarkdown, Rtsne,
     RUVSeq, scMerge, Seurat, SeuratObject, shiny, Signac,
     SingleCellExperiment, testthat (>= 3.0.0), TIGERr, uwot,
-    variancePartition, vegan
+    variancePartition, vegan, withr
 VignetteBuilder: knitr
 biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,
     Visualization, RNASeq, SingleCell, ATACSeq, Proteomics, Metabolomics,

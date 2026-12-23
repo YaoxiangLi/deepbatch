@@ -1,8 +1,8 @@
 # deepbatch
 
 Find and remove batch effects in any kind of omics data, look at them, and write
-a report. There is a Python package of the same name with the same methods, and
-tests hold both to the same numbers.
+a report. There is a [Python package](https://github.com/YaoxiangLi/deepbatch-python) of the same name with the same
+methods, and tests hold both to the same numbers.
 
 ```r
 BiocManager::install("deepbatch")
