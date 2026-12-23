@@ -4,6 +4,8 @@
 * `plsda_batch`, `beclear`, `mmuphin` and `signac` through PLSDAbatch, BEclear, MMUPHin and Signac.
 * New detection methods: a classifier tested on unseen samples, hidden factors, jumps along the run order (`changePoints()`), replicate ICC and Quartet-style signal-to-noise.
 * 15 more plots: UMAP, t-SNE and PCoA maps, scree, heatmap, dendrogram, missing values, mean and variance, MA, QQ, forest, single features, control chart, drift, RSD, replicate agreement, and batch removal against biology. The report uses those that fit the data.
+* `plotBatchViolin()`, `plotBatchRidges()`, NMDS maps in `plotBatchEmbedding()`, `plotCombatPrior()` to check the priors of ComBat, `plotContrastChange()` for group differences before against after correction, `plotInteractive()`, and `saveBatchPlot()`, which writes figures in the sizes that journals ask for.
+* Figures for benchmarks: `plotScoreboard()`, `plotRanks()`, `plotScores()`, `plotRobustness()` and `plotGallery()`, with `rankScores()` for the ranks behind them.
 * `correctBatch(method = "cycombine")`, checked against cyCombine, and a `cytometry` preset with the inverse hyperbolic sine.
 * First version: batch detection, correction, held-out comparison, plots and HTML report.
 * Readers for MaxQuant, DIA-NN, MS-DIAL and plain tables, and `prepareOmics()` presets for each data type.

@@ -23,10 +23,11 @@ plotBatchEmbedding(
   x,
   colData = NULL,
   by = "batch",
-  method = c("umap", "tsne", "pcoa", "bray"),
+  method = c("umap", "tsne", "pcoa", "nmds", "bray"),
   corrected = NULL,
   embedding = NULL,
-  assay = 1L
+  assay = 1L,
+  distance = c("euclidean", "bray")
 )
 
 plotScree(x, colData = NULL, components = 15L, corrected = NULL, assay = 1L)
@@ -142,8 +143,9 @@ plotTradeoff(comparison)
 
 \item{by}{Column used for colour.}
 
-\item{method}{"umap", "tsne", "pcoa" (Euclidean) or "bray" (Bray-Curtis
-principal coordinates, for nonnegative abundances).}
+\item{method}{"umap", "tsne", "pcoa" (principal coordinates), "nmds" (nonmetric
+scaling, with its stress in the title) or "bray" (short for "pcoa" with
+Bray-Curtis distances).}
 
 \item{corrected}{Optional corrected matrix; found automatically in a
 \code{SummarizedExperiment} returned by \code{\link[=correctBatch]{correctBatch()}}.}
@@ -152,6 +154,9 @@ principal coordinates, for nonnegative abundances).}
 are drawn as they are, such as the output of \code{\link[=integrateCells]{integrateCells()}}.}
 
 \item{assay}{Assay index or name for a \code{SummarizedExperiment}.}
+
+\item{distance}{For "pcoa" and "nmds", "euclidean" or, for nonnegative
+abundances, "bray" (Bray-Curtis).}
 
 \item{components}{Number of principal components.}
 

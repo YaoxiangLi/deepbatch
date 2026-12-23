@@ -86,6 +86,9 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         plotBatchRLE(d$x, m, batch, after), 8.6, 4.6)
     add("Value distributions", "Curves that differ between batches suggest shifts in level or spread.",
         plotBatchDensity(d$x, m, batch, after))
+    add("Level and spread of each batch", paste("The same values, batch by batch. After correction, medians should sit",
+        "near the dashed line and shapes should look alike."), plotBatchViolin(d$x, m, batch, after), 8.6,
+        if (length(unique(m[[batch]])) > 12L) 6.4 else 4)
     add("Sample correlation", "Blocks along the diagonal show samples resembling their own batch.",
         plotBatchCorrelation(d$x, m, batch, after), 8.6, 4)
     if (ncol(d$x) <= 120L) add("Sample clustering", "Branches made of one batch show samples resembling their own batch.",
@@ -103,6 +106,12 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
     add("Closest look", "The features most affected by batch, before and after correction.",
         plotBatchFeatures(d$x, m, NULL, batch, if (length(few) && length(unique(m[[few[1L]]])) <= 8L) few[1L],
             protected, corrected = after), 8.6, if (is.null(after)) 2.8 else 4.8)
+    for (p in if (!is.null(after)) few) {
+        n <- length(unique(m[[p]]))
+        if (n > 1L && (n <= 10L || !is.numeric(m[[p]]))) add(paste("Group differences:", p), paste("One point per feature,",
+            "for the two largest groups. If correction kept the biology, points in the right panel lie on the line."),
+            plotContrastChange(d$x, m, p, batch, protected, corrected = after), 8.6, 4.8)
+    }
     timed <- order %in% names(m) && is.numeric(m[[order]])
     refs <- if (reference %in% names(m)) sum(.flags(m, reference)) else 0L
     if (timed && refs >= 5L) add("Control chart", paste("Shared reference samples should stay near the centre line.",

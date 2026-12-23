@@ -64,8 +64,11 @@
 #'   hide themselves.
 #'
 #' @inheritParams batchPlots
-#' @param method "umap", "tsne", "pcoa" (Euclidean) or "bray" (Bray-Curtis
-#'   principal coordinates, for nonnegative abundances).
+#' @param method "umap", "tsne", "pcoa" (principal coordinates), "nmds" (nonmetric
+#'   scaling, with its stress in the title) or "bray" (short for "pcoa" with
+#'   Bray-Curtis distances).
+#' @param distance For "pcoa" and "nmds", "euclidean" or, for nonnegative
+#'   abundances, "bray" (Bray-Curtis).
 #' @param embedding Optional matrix with samples in rows whose first two columns
 #'   are drawn as they are, such as the output of [integrateCells()].
 #' @param components Number of principal components.
@@ -104,9 +107,11 @@ NULL
 
 #' @rdname moreBatchPlots
 #' @export
-plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap", "tsne", "pcoa", "bray"),
-                               corrected = NULL, embedding = NULL, assay = 1L) {
+plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap", "tsne", "pcoa", "nmds", "bray"),
+                               corrected = NULL, embedding = NULL, assay = 1L, distance = c("euclidean", "bray")) {
     method <- match.arg(method)
+    bray <- match.arg(distance) == "bray" || method == "bray"
+    nmds <- is.null(embedding) && method == "nmds"
     if (!is.null(embedding)) {
         meta <- as.data.frame(if (is.null(colData)) SummarizedExperiment::colData(x) else colData)
         if (nrow(meta) != nrow(embedding) || ncol(embedding) < 2L)
@@ -115,15 +120,19 @@ plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap
         axes <- c("Component 1", "Component 2")
     } else {
         p <- .pair(x, colData, assay, corrected)
-        axes <- paste(c(umap = "UMAP", tsne = "t-SNE", pcoa = "PCoA", bray = "PCoA")[[method]], 1:2)
+        axes <- paste(c(umap = "UMAP", tsne = "t-SNE", pcoa = "PCoA", nmds = "NMDS", bray = "PCoA")[[method]], 1:2)
     }
     lab <- .label(p$meta, by)
+    if (nmds) levels(lab) <- .short(levels(lab))
     share <- character()
+    stress <- numeric()
     d <- .stack(p$sets, function(y) {
         if (!is.null(embedding)) return(data.frame(a = y[, 1L], b = y[, 2L], label = lab))
         if (nrow(y) < 5L) stop("Maps need at least five samples.")
-        if (method %in% c("pcoa", "bray")) {
-            if (method == "bray") {
+        if (method %in% c("pcoa", "bray", "nmds")) {
+            if (nmds && nrow(y) > 2000L) stop("NMDS compares all pairs of samples and is too slow above 2000 of them. ",
+                "Use \"umap\" or \"pcoa\", or map a subset.")
+            if (bray) {
                 if (any(y < 0) || any(rowSums(y) <= 0))
                     stop("Bray-Curtis distances need nonnegative abundances and no empty samples.")
                 s <- rowSums(y)
@@ -132,7 +141,12 @@ plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap
             e <- eigen(-0.5 * .center(t(.center(dd^2))), symmetric = TRUE)
             z <- sweep(e$vectors[, 1:2], 2L, sqrt(pmax(e$values[1:2], 0)), "*")
             z <- sweep(z, 2L, sign(z[cbind(max.col(t(abs(z)), "first"), 1:2)]), "*")
-            share <<- c(share, paste(sprintf("%.0f%%", 100 * e$values[1:2] / sum(e$values[e$values > 0])),
+            if (nmds) {
+                fit <- .nmds(dd, z)
+                z <- fit$x
+                stress <<- c(stress, fit$stress)
+                share <<- c(share, sprintf("stress %.2f", fit$stress))
+            } else share <<- c(share, paste(sprintf("%.0f%%", 100 * e$values[1:2] / sum(e$values[e$values > 0])),
                 collapse = " and "))
         } else {
             z <- if (ncol(y) > 30L) .pca(y, 30L)$scores else y
@@ -155,10 +169,12 @@ plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap
         ggplot2::geom_point(size = size) + ggplot2::facet_wrap(~set, scales = "free") + .colours(nlevels(lab)) +
         ggplot2::labs(x = axes[1L], y = axes[2L], colour = by, shape = by) + .theme() +
         ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 2)))
-    if (is.null(embedding) && method %in% c("umap", "tsne")) g <- g +
+    if (is.null(embedding) && method %in% c("umap", "tsne", "nmds")) g <- g +
         ggplot2::theme(axis.text = ggplot2::element_blank(), panel.grid.major = ggplot2::element_blank()) +
         ggplot2::labs(caption = "Read which points sit together; distances between separate groups carry little meaning.")
-    .shapes(g, lab)
+    g <- .shapes(g, lab)
+    if (nmds) g + .note(paste(.stressNote(stress), if (nlevels(lab) > length(.shp)) g$labels$caption), length(p$sets)) +
+        ggplot2::theme(axis.line = ggplot2::element_line(colour = .axis, linewidth = 0.3)) else g
 }
 
 #' @rdname moreBatchPlots

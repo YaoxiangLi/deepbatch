@@ -16,8 +16,8 @@
 }
 
 # Observed data and, when present, the corrected assay; samples in rows.
-.pair <- function(x, colData, assay, corrected) {
-    d <- .input(x, colData, assay)
+.pair <- function(x, colData, assay, corrected, missing = FALSE) {
+    d <- .input(x, colData, assay, missing)
     sets <- list("Before correction" = t(d$x))
     if (is.null(corrected) && methods::is(x, "SummarizedExperiment") &&
         "corrected" %in% SummarizedExperiment::assayNames(x))

@@ -62,7 +62,9 @@ plotControlChart(se)
 ```
 
 `?moreBatchPlots` lists the other plots, such as UMAP maps, missing values,
-RSD curves and replicate agreement.
+RSD curves and replicate agreement. `?extraBatchPlots` adds violins, ridgelines,
+NMDS and interactive maps, and `?benchmarkPlots` has figures for benchmarks of
+several methods.
 
 Compare methods on samples that were not used to estimate them.
 

@@ -1,6 +1,6 @@
 #' Pull a samples-in-columns matrix and metadata out of the supported inputs
 #' @noRd
-.input <- function(x, colData = NULL, assay = 1L) {
+.input <- function(x, colData = NULL, assay = 1L, missing = FALSE) {
     if (methods::is(x, "SummarizedExperiment")) {
         colData <- as.data.frame(SummarizedExperiment::colData(x))
         x <- SummarizedExperiment::assay(x, assay)
@@ -9,7 +9,7 @@
     x <- as.matrix(x)
     colData <- as.data.frame(colData)
     if (!is.numeric(x) || !length(x)) stop("Supply a nonempty numeric matrix.")
-    if (any(!is.finite(x)))
+    if (any(if (missing) is.infinite(x) else !is.finite(x)))
         stop("Check for missing or infinite measurements; impute or filter first.")
     if (nrow(colData) != ncol(x)) stop("'colData' needs one row per column of 'x'.")
     if (is.null(colnames(x))) colnames(x) <- paste0("s", seq_len(ncol(x)))
