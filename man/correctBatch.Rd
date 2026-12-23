@@ -85,6 +85,15 @@ the column that tells which samples belong together. Protect the time of
 sampling too, or batch may take part of its effect.
 }
 
+\section{Replicates}{
+
+"ruv3" (RUV-III, Molania et al. 2019, \doi{10.1093/nar/gkz433}) learns \code{k}
+unwanted factors from \code{replicates}, the name of a column whose equal values
+mark replicates of one sample, measured in different batches. Without it, the
+shared reference samples are the replicates. It also uses \code{controls}, features
+that should not differ between groups; name them if you can.
+}
+
 \section{Single cells with "scmerge"}{
 
 \code{method = "scmerge"} runs \code{scMerge::scMerge2()} on log-expression, with

@@ -81,6 +81,8 @@
             "Batch and biology overlap completely, so only the shared reference can separate them.",
             if (s$separable && data == "metabolomics")
                 paste0(.spreadOf, "less than without correction, but more than after ComBat.") else .yu),
+    if (s$bridged)
+        .rule("ruv3", "Some samples were measured in more than one batch, and their differences show what to remove."),
     if (s$ordered && s$references >= 8 && s$others >= 3)
         .rule("serrf", "Every batch has eight or more QC samples, enough to learn drift from related features.",
             paste0(.spreadOf, "in the one with enough QC samples, the least of all methods that learn from them.")),
@@ -100,8 +102,10 @@
     numeric <- protected[vapply(meta[protected], is.numeric, logical(1))]
     id <- as.character(meta[[sample]])
     met <- if (length(id)) tapply(b, factor(id, unique(id)), several) == nlevels(b)
+    bridged <- length(id) > 0L && any(tapply(b, id, several) > 1L)
     design <- checkDesign(meta, batch, protected)
     list(design = design, separable = design$status != "confounded", samples = nrow(meta), least = min(table(b)),
+        bridged = bridged,
         references = min(tapply(ref, b, sum)), others = min(tapply(!ref, b, sum)),
         ordered = ordered, whole = ordered && !anyDuplicated(run),
         runs = if (ordered) min(tapply(ifelse(ref, run, NA), b, several)) else 0,
@@ -142,7 +146,7 @@
     columns <- columns[names(columns) %in% unlist(m$needs) & columns != names(columns)]
     args <- c(if (batch != "batch") list(batch = batch),
         if (length(s$protected) && !cells) list(protected = s$protected),
-        columns, if (m$id == "ruvseq" && s$repeats) list(replicates = sample))
+        columns, if (m$id == "ruv3" || (m$id == "ruvseq" && s$repeats)) list(replicates = sample))
     paste0(if (cells) "integrateCells(" else if (counts) "correctCounts(" else "correctBatch(",
         toString(c(if (counts) "counts" else if (m$id == "beclear") "beta" else "x", if (meta && !cells) "meta",
             paste0("method = \"", m$id, "\""), sprintf("%s = %s", names(args), vapply(args, deparse1, "")),
@@ -193,7 +197,7 @@ suggestMethods <- function(x, dataType, batch = "batch", protected = character()
         # Stops with the reason if the linear model behind these methods cannot be fitted.
         cols <- .columns(meta, batch, protected)
         .offsets(matrix(seq_along(cols$batch)), cols$batch, cols$cov)
-    } else if (!s$references) stop(paste(c(.confounded, hints), collapse = " "))
+    } else if (!s$references && !s$bridged) stop(paste(c(.confounded, hints), collapse = " "))
     known <- .methodList()
     rules <- if (cells) .cellRules(dataType, s) else .bulkRules(dataType, s)
     rules <- rules[vapply(known[rules$id], function(m) any(c("any", dataType) %in% m$data), logical(1)), ]

@@ -303,6 +303,13 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' the column that tells which samples belong together. Protect the time of
 #' sampling too, or batch may take part of its effect.
 #'
+#' @section Replicates:
+#' "ruv3" (RUV-III, Molania et al. 2019, \doi{10.1093/nar/gkz433}) learns `k`
+#' unwanted factors from `replicates`, the name of a column whose equal values
+#' mark replicates of one sample, measured in different batches. Without it, the
+#' shared reference samples are the replicates. It also uses `controls`, features
+#' that should not differ between groups; name them if you can.
+#'
 #' @inheritParams detectBatch
 #' @param method "auto", a correction id from [listMethods()], or your own
 #'   function of the matrix, the batch factor and the protected covariates that
