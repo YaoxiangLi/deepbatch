@@ -76,6 +76,12 @@
 # Methods for whole samples, best first.
 .bulkRules <- function(data, s) rbind(
     if (s$separable) .modelRules(data, s),
+    if (s$standards) rbind(
+        if (s$enough) .rule("bmis", "The QC samples show which internal standard suits each feature."),
+        if (length(s$protected) && s$separable)
+            .rule("ccmn", "Protects the named groups when metabolites interfere with the internal standards."),
+        if (s$samples >= s$standards + 3L) .rule("nomis", "Combines all internal standards for each feature."),
+        .rule("standard_mean", "The simplest use of the internal standards.")),
     if (s$references >= 1)
         .rule("ratio", if (s$separable) "The same reference was measured in every batch." else
             "Batch and biology overlap completely, so only the shared reference can separate them.",
@@ -93,7 +99,7 @@
         .rule("probatch", "The run order is known, so drift can be learned from all samples, without QC samples."))
 
 # What the rules look at. Counts are those of the batch that has the fewest.
-.facts <- function(meta, batch, protected, reference, order, sample, controls) {
+.facts <- function(meta, batch, protected, reference, order, sample, controls, standards = NULL) {
     b <- .columns(meta, batch, protected)$batch
     ref <- if (reference %in% names(meta)) .flags(meta, reference) else logical(nrow(meta))
     run <- meta[[order]]
@@ -111,6 +117,7 @@
         runs = if (ordered) min(tapply(ifelse(ref, run, NA), b, several)) else 0,
         protected = protected, numeric = numeric,
         curved = numeric[vapply(meta[numeric], function(v) several(v) > 10, logical(1))],
+        standards = length(standards), enough = sum(ref) >= 3L,
         controls = !is.null(controls), repeats = anyDuplicated(id[!is.na(id)]) > 0L,
         everywhere = if (!all(met)) names(met)[met])
 }
@@ -150,7 +157,8 @@
     paste0(if (cells) "integrateCells(" else if (counts) "correctCounts(" else "correctBatch(",
         toString(c(if (counts) "counts" else if (m$id == "beclear") "beta" else "x", if (meta && !cells) "meta",
             paste0("method = \"", m$id, "\""), sprintf("%s = %s", names(args), vapply(args, deparse1, "")),
-            if ("controls" %in% m$needs) "controls = controls")), ")")
+            if ("controls" %in% m$needs) "controls = controls",
+            if ("standards" %in% m$needs) "standards = standards")), ")")
 }
 
 #' Suggest corrections that suit a study
@@ -169,6 +177,7 @@
 #' @param order Name of the numeric run-order column.
 #' @param sample Name of a column that is equal for repeats of one sample.
 #' @param controls Names of features that should not differ between groups, if any are known.
+#' @param standards Names of the internal standards, if there are any.
 #' @return A data frame with one row per method. `reason` and `watch_for` explain the method for this study. `evidence`
 #'   names our own benchmark, or says that the advice rests on published work instead. `run_with` is the call to use,
 #'   in which `x` stands for the output of [prepareOmics()], `counts` for raw counts, `beta` for methylation beta values
@@ -178,7 +187,7 @@
 #' suggestMethods(se, "metabolomics", protected = "group")[c("id", "reason")]
 #' @export
 suggestMethods <- function(x, dataType, batch = "batch", protected = character(), reference = "reference",
-                           order = "order", sample = "sample", controls = NULL) {
+                           order = "order", sample = "sample", controls = NULL, standards = NULL) {
     types <- c(.dataTypes, "generic")
     if (!dataType %in% types) stop("Unknown data type '", dataType, "'. Choose from: ", toString(types), ".")
     se <- methods::is(x, "SummarizedExperiment")
@@ -187,7 +196,7 @@ suggestMethods <- function(x, dataType, batch = "batch", protected = character()
     lacks <- setdiff(named, names(meta))
     if (length(lacks)) stop("Columns not found in the sample data: ", toString(lacks), ".")
     if (dataType %in% .integrated) meta <- meta[unique(c(batch, protected))]
-    s <- .facts(meta, batch, protected, reference, order, sample, controls)
+    s <- .facts(meta, batch, protected, reference, order, sample, controls, standards)
     hints <- .hints(meta, dataType, s, reference, order)
     cells <- dataType %in% c(.integrated, "cytometry")
     if (cells) {
@@ -197,7 +206,7 @@ suggestMethods <- function(x, dataType, batch = "batch", protected = character()
         # Stops with the reason if the linear model behind these methods cannot be fitted.
         cols <- .columns(meta, batch, protected)
         .offsets(matrix(seq_along(cols$batch)), cols$batch, cols$cov)
-    } else if (!s$references && !s$bridged) stop(paste(c(.confounded, hints), collapse = " "))
+    } else if (!s$references && !s$bridged && !s$standards) stop(paste(c(.confounded, hints), collapse = " "))
     known <- .methodList()
     rules <- if (cells) .cellRules(dataType, s) else .bulkRules(dataType, s)
     rules <- rules[vapply(known[rules$id], function(m) any(c("any", dataType) %in% m$data), logical(1)), ]

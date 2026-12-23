@@ -94,6 +94,23 @@ shared reference samples are the replicates. It also uses \code{controls}, featu
 that should not differ between groups; name them if you can.
 }
 
+\section{Internal standards}{
+
+"standard_mean", "nomis", "ccmn" and "bmis" use \code{standards}, the names of the
+internal standards that were added to every sample, and expect log2 values.
+The standards themselves are returned as they were measured.
+\itemize{
+\item "standard_mean" subtracts the mean of the standards from each sample.
+\item "nomis" finds the best combination of all standards for each feature.
+\item "ccmn" first takes the protected covariates out of the standards, because
+metabolites can leak into them, and then removes the main \code{components} of
+what is left. The original picks their number by cross-validation.
+\item "bmis" gives each feature the standard that lowers its RSD in the reference
+samples most, if that is by more than \code{minGain} and the RSD was above
+\code{minRsd}. Other features keep their values.
+}
+}
+
 \section{Single cells with "scmerge"}{
 
 \code{method = "scmerge"} runs \code{scMerge::scMerge2()} on log-expression, with

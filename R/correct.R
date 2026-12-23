@@ -310,6 +310,19 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 #' shared reference samples are the replicates. It also uses `controls`, features
 #' that should not differ between groups; name them if you can.
 #'
+#' @section Internal standards:
+#' "standard_mean", "nomis", "ccmn" and "bmis" use `standards`, the names of the
+#' internal standards that were added to every sample, and expect log2 values.
+#' The standards themselves are returned as they were measured.
+#' * "standard_mean" subtracts the mean of the standards from each sample.
+#' * "nomis" finds the best combination of all standards for each feature.
+#' * "ccmn" first takes the protected covariates out of the standards, because
+#'   metabolites can leak into them, and then removes the main `components` of
+#'   what is left. The original picks their number by cross-validation.
+#' * "bmis" gives each feature the standard that lowers its RSD in the reference
+#'   samples most, if that is by more than `minGain` and the RSD was above
+#'   `minRsd`. Other features keep their values.
+#'
 #' @inheritParams detectBatch
 #' @param method "auto", a correction id from [listMethods()], or your own
 #'   function of the matrix, the batch factor and the protected covariates that

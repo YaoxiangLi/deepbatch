@@ -12,7 +12,8 @@ suggestMethods(
   reference = "reference",
   order = "order",
   sample = "sample",
-  controls = NULL
+  controls = NULL,
+  standards = NULL
 )
 }
 \arguments{
@@ -33,6 +34,8 @@ table.}
 \item{sample}{Name of a column that is equal for repeats of one sample.}
 
 \item{controls}{Names of features that should not differ between groups, if any are known.}
+
+\item{standards}{Names of the internal standards, if there are any.}
 }
 \value{
 A data frame with one row per method. \code{reason} and \code{watch_for} explain the method for this study. \code{evidence}

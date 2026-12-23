@@ -5,6 +5,7 @@
 * New detection methods: a classifier tested on unseen samples, hidden factors, jumps along the run order (`changePoints()`), replicate ICC and Quartet-style signal-to-noise.
 * 15 more plots: UMAP, t-SNE and PCoA maps, scree, heatmap, dendrogram, missing values, mean and variance, MA, QQ, forest, single features, control chart, drift, RSD, replicate agreement, and batch removal against biology. The report uses those that fit the data.
 * `correctBatch(method = "ruv3")` (RUV-III) learns what to remove from samples that were measured again in other batches.
+* Internal standards: `standard_mean`, `nomis`, `ccmn` and `bmis`, checked against crmn and the published B-MIS example.
 * `plotBatchViolin()`, `plotBatchRidges()`, NMDS maps in `plotBatchEmbedding()`, `plotCombatPrior()` to check the priors of ComBat, `plotContrastChange()` for group differences before against after correction, `plotInteractive()`, and `saveBatchPlot()`, which writes figures in the sizes that journals ask for.
 * Figures for benchmarks: `plotScoreboard()`, `plotRanks()`, `plotScores()`, `plotRobustness()` and `plotGallery()`, with `rankScores()` for the ranks behind them.
 * `correctBatch(method = "cycombine")`, checked against cyCombine, and a `cytometry` preset with the inverse hyperbolic sine.
