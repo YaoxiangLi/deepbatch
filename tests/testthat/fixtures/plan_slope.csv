@@ -1,0 +1,2 @@
+comparison,efficiency,samples_worth,meaning
+"age, per unit",0.9658197536377111,28.974592609131335,Batch costs almost nothing: 30 samples count like 29.

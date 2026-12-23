@@ -1,0 +1,4 @@
+comparison,efficiency,samples_worth,meaning
+x - z,0.9926263844747407,29.77879153424222,Batch costs almost nothing: 30 samples count like 30.
+y - z,0.8435167883665523,25.30550365099657,Batch costs some precision: 30 samples count like 25.
+y - x,0.8766340451415519,26.299021354246555,Batch costs some precision: 30 samples count like 26.
