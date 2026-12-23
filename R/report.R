@@ -41,7 +41,8 @@
 #' @param file Output path ending in `.html`.
 #' @param permutations Number of permutations.
 #' @param title Report title.
-#' @param raw Optional matrix of the measured values before imputation, for a map of missing values.
+#' @param raw Optional matrix of the measured values before imputation, for a map of missing values. Zeros that mean missing
+#'   must be `NA`.
 #' @return The path, invisibly.
 #' @examples
 #' set.seed(1)
@@ -126,7 +127,7 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
             plotContrastChange(d$x, m, p, batch, protected, corrected = after), 8.6, 4.8)
     }
     timed <- order %in% names(m) && is.numeric(m[[order]])
-    refs <- if (reference %in% names(m)) sum(.flags(m, reference)) else 0L
+    refs <- sum(.marked(m, reference))
     if (timed && refs >= 5L) add("Control chart", paste("Shared reference samples should stay near the centre line.",
         "Steps between batches or slopes within them are technical."),
         plotControlChart(d$x, m, NULL, batch, order, reference, after), 8.6, 4.6)

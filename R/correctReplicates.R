@@ -26,9 +26,7 @@
             note <- "The shared reference samples served as replicates of one sample."
         } else {
             if (!replicates %in% names(s$meta)) stop("Column not found in the sample data: ", replicates, ".")
-            v <- as.character(s$meta[[replicates]])
-            sets <- match(v, unique(v))
-            sets[is.na(v)] <- n + seq_len(sum(is.na(v)))  # A sample without a value is a set of its own.
+            sets <- .ownSets(s$meta[[replicates]])
             if (!anyDuplicated(sets))
                 stop("'ruv3' needs replicates, but every sample has its own value in '", replicates, "'.")
         }

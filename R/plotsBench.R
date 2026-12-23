@@ -357,7 +357,7 @@ plotRobustness <- function(results, along, criterion = NULL, lower = character()
 #' @export
 plotGallery <- function(sets, colData, by = "batch", group = NULL, scores = NULL, ncol = 5L) {
     if (!length(sets) || is.null(names(sets))) stop("Supply a named list with at least one matrix.")
-    meta <- as.data.frame(colData)
+    meta <- as.data.frame(colData, optional = TRUE)
     lab <- .label(meta, by)
     kind <- if (!is.null(group)) .label(meta, group)
     if (nlevels(kind) > length(.shp)) stop("At most ", length(.shp), " groups can have their own shape.")

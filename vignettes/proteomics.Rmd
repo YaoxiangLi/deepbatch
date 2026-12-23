@@ -1,0 +1,88 @@
+---
+title: "Proteomics: one experiment in five laboratories"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Proteomics: one experiment in five laboratories}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, eval = requireNamespace("proBatch", quietly = TRUE))
+```
+
+Five laboratories measured *E. coli* that grew on glucose or on pyruvate. The
+`proBatch` package holds the intensities of 400 protein groups. The laboratory
+is the batch and the carbon source is the biology.
+
+```{r data}
+library(deepbatch)
+data("example_ecoli_data", package = "proBatch")
+samples <- data.frame(example_ecoli_data$all_metadata, row.names = "Run")
+names(samples) <- c("batch", "group")
+raw <- as.matrix(example_ecoli_data$all_protein_groups[, rownames(samples)])
+table(samples$batch, samples$group)
+```
+
+# Missing values
+
+Look at missing values first. If they follow the batch, filling them in can
+create a batch effect or hide one.
+
+```{r missing}
+missingByBatch(log2(raw), samples)$overall
+plotMissing(log2(raw), samples)
+```
+
+# Prepare
+
+The preset takes the log, removes proteins with too many missing values, aligns
+the median of every sample and fills the few gaps that are left.
+
+```{r prepare}
+se <- prepareOmics(raw, samples, "proteomics")
+S4Vectors::metadata(se)$steps
+```
+
+# Detect
+
+```{r detect}
+found <- detectBatch(se, protected = "group", permutations = 199)
+found$detected
+found$table[found$table$method %in% c("variance", "feature_f"), 1:3]
+plotBatchPCA(se)
+```
+
+# Correct
+
+```{r correct}
+se <- correctBatch(se, protected = "group")
+S4Vectors::metadata(se)$deepbatch$reason
+plotBatchVariance(se, protected = "group")
+plotBatchPCA(se, by = "group")
+```
+
+# Did it help?
+
+Compare the methods on samples that were not used to estimate the correction.
+
+```{r compare}
+set.seed(1)
+compareMethods(se, protected = "group")
+```
+
+To test which proteins differ between the carbon sources, use the uncorrected
+values and put the laboratory in the model. Corrected values make such a test
+look more certain than it is.
+
+```{r limma}
+y <- SummarizedExperiment::assay(se, 1)
+fit <- limma::eBayes(limma::lmFit(y, model.matrix(~ group + batch, samples)))
+limma::topTable(fit, coef = "groupPyr", number = 5)
+```
+
+# Session information
+
+```{r session, eval = TRUE}
+sessionInfo()
+```

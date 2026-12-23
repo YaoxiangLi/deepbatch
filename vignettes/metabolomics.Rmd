@@ -1,0 +1,84 @@
+---
+title: "Metabolomics: eight batches with pooled QC samples"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Metabolomics: eight batches with pooled QC samples}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, eval = requireNamespace("pmp", quietly = TRUE))
+```
+
+The MTBLS79 study measured samples of 20 cows and sheep again and again in eight
+batches, with a pooled QC sample in between. The `pmp` package holds the data,
+with the samples in the order of the run.
+
+```{r data}
+library(deepbatch)
+data("MTBLS79", package = "pmp")
+raw <- SummarizedExperiment::assay(MTBLS79)
+samples <- data.frame(batch = MTBLS79$Batch, group = MTBLS79$Class, animal = MTBLS79$Class2,
+    reference = MTBLS79$Class == "QC", order = seq_len(ncol(raw)), row.names = colnames(raw))
+table(samples$batch, samples$group)
+```
+
+# Prepare
+
+```{r prepare}
+se <- prepareOmics(raw, samples, "metabolomics")
+S4Vectors::metadata(se)$steps
+```
+
+# What fits this study?
+
+`suggestMethods()` reads the sample table and tells which methods the design
+allows, and why.
+
+```{r suggest}
+head(suggestMethods(se, "metabolomics", protected = "group"), 5)[c("id", "reason")]
+```
+
+# Detect
+
+```{r detect}
+found <- detectBatch(se, protected = "group", permutations = 199)
+found$detected
+found$table[found$table$method %in% c("variance", "feature_f"), 1:3]
+```
+
+# Correct and compare
+
+```{r correct}
+se <- correctBatch(se, protected = "group")
+S4Vectors::metadata(se)$deepbatch$reason
+```
+
+Each animal was measured in several batches, and its values should agree. The
+correction did not know which samples belong to one animal, so this is a fair
+check.
+
+```{r replicates}
+animals <- se[, !se$reference]
+plotReplicates(animals, sample = "animal")
+```
+
+The relative standard deviation (RSD) of the QC samples shows how well a feature
+can be measured again. The QC samples were part of the data that the correction
+learned from, so this figure is a little too kind.
+
+```{r rsd}
+plotRSD(list(Before = SummarizedExperiment::assay(se, 1), After = SummarizedExperiment::assay(se, "corrected")),
+    SummarizedExperiment::colData(se))
+```
+
+```{r pca}
+plotBatchPCA(se, by = "group")
+```
+
+# Session information
+
+```{r session, eval = TRUE}
+sessionInfo()
+```

@@ -105,3 +105,15 @@ test_that("features without spread stay as they are", {
         expect_true(all(is.finite(got)))
     }
 })
+
+test_that("features that ComBat leaves alone are reported", {
+    set.seed(1)
+    se <- syntheticOmics(features = 20)
+    x <- SummarizedExperiment::assay(se)
+    m <- as.data.frame(SummarizedExperiment::colData(se))
+    expect_no_match(correctBatch(x, m, "combat")$warnings, "ComBat left")
+    x[1:3, m$batch == "B1"] <- 0
+    out <- correctBatch(x, m, "combat", protected = "group")
+    expect_match(out$warnings, "ComBat left 3 of 20 features", all = FALSE)
+    expect_identical(out$corrected[1:3, ], x[1:3, ])
+})

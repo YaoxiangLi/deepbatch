@@ -5,6 +5,10 @@
 * New detection methods: a classifier tested on unseen samples, hidden factors, jumps along the run order (`changePoints()`), replicate ICC and Quartet-style signal-to-noise.
 * 15 more plots: UMAP, t-SNE and PCoA maps, scree, heatmap, dendrogram, missing values, mean and variance, MA, QQ, forest, single features, control chart, drift, RSD, replicate agreement, and batch removal against biology. The report uses those that fit the data.
 * `correctBatch(method = "ruv3")` (RUV-III) learns what to remove from samples that were measured again in other batches.
+* Vignettes for proteomics and metabolomics on public data.
+* ComBat says how many features it left alone, because they have the same value in all samples of some batch.
+* A `reference` column about something else, such as a genome, no longer stops `correctBatch()` and `batchReport()`, and
+  blank subjects or replicates no longer count as one.
 * `batchApp()`, a point-and-click app from file to report, which also writes an R script of the analysis.
 * `readOmicsTable()` reads tables written by `write.csv()`.
 * Study planning: `planBatches()`, `designEfficiency()`, `groupPower()` and `plotLayout()`.

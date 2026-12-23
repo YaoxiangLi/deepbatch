@@ -101,7 +101,7 @@
 # What the rules look at. Counts are those of the batch that has the fewest.
 .facts <- function(meta, batch, protected, reference, order, sample, controls, standards = NULL) {
     b <- .columns(meta, batch, protected)$batch
-    ref <- if (reference %in% names(meta)) .flags(meta, reference) else logical(nrow(meta))
+    ref <- .marked(meta, reference) %||% logical(nrow(meta))
     run <- meta[[order]]
     ordered <- is.numeric(run) && !anyNA(run)
     several <- function(v) length(unique(v[!is.na(v)]))
@@ -191,7 +191,7 @@ suggestMethods <- function(x, dataType, batch = "batch", protected = character()
     types <- c(.dataTypes, "generic")
     if (!dataType %in% types) stop("Unknown data type '", dataType, "'. Choose from: ", toString(types), ".")
     se <- methods::is(x, "SummarizedExperiment")
-    meta <- as.data.frame(if (se) SummarizedExperiment::colData(x) else x)
+    meta <- as.data.frame(if (se) SummarizedExperiment::colData(x) else x, optional = TRUE)
     named <- c(batch, protected, setdiff(c(reference, order, sample), c("reference", "order", "sample")))
     lacks <- setdiff(named, names(meta))
     if (length(lacks)) stop("Columns not found in the sample data: ", toString(lacks), ".")

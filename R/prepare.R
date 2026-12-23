@@ -145,7 +145,7 @@ prepareOmics <- function(x, colData = NULL, dataType = c("rnaseq", "atac", "scrn
     impute <- match.arg(impute)
     rows <- NULL
     if (methods::is(x, "SummarizedExperiment")) {
-        colData <- as.data.frame(SummarizedExperiment::colData(x))
+        colData <- as.data.frame(SummarizedExperiment::colData(x), optional = TRUE)
         rows <- SummarizedExperiment::rowData(x)
         x <- SummarizedExperiment::assay(x, assay)
     }

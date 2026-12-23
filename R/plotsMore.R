@@ -113,7 +113,8 @@ plotBatchEmbedding <- function(x, colData = NULL, by = "batch", method = c("umap
     bray <- match.arg(distance) == "bray" || method == "bray"
     nmds <- is.null(embedding) && method == "nmds"
     if (!is.null(embedding)) {
-        meta <- as.data.frame(if (is.null(colData)) SummarizedExperiment::colData(x) else colData)
+        meta <- as.data.frame(if (is.null(colData)) SummarizedExperiment::colData(x) else colData,
+            optional = TRUE)
         if (nrow(meta) != nrow(embedding) || ncol(embedding) < 2L)
             stop("'embedding' needs one row per sample and at least two columns.")
         p <- list(sets = list(Embedding = embedding), meta = meta)

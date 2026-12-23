@@ -23,7 +23,7 @@ compareMethods <- function(x, colData = NULL, batch = "batch", protected = chara
         stop("Methods cannot be compared when batch and biology are fully confounded.")
     cols <- .columns(d$meta, batch, protected)
     b <- cols$batch
-    ref <- if (reference %in% names(d$meta)) .flags(d$meta, reference)
+    ref <- .marked(d$meta, reference)
     grp <- if (length(protected)) factor(do.call(paste, lapply(cols$cov, as.character))) else NULL
     keys <- c(list(b), Filter(function(v) length(unique(v)) <= 10L, as.list(cols$cov)))
     sub <- function(v, i) if (is.null(v)) NULL else v[i, , drop = FALSE]

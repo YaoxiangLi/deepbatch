@@ -126,6 +126,7 @@ batchPVCA <- function(x, colData = NULL, batch = "batch", protected = character(
                       interactions = TRUE, assay = 1L) {
     d <- .input(x, colData, assay)
     .columns(d$meta, batch, protected)
+    if ("residual" %in% c(batch, protected)) stop("Rename the column 'residual', because the result uses this name.")
     .pvca(t(d$x), d$meta, unique(c(batch, protected)), threshold, interactions)
 }
 
@@ -293,6 +294,7 @@ countBatchTests <- function(x, colData = NULL, batch = "batch", protected = char
     .need("edgeR")
     base <- .covDesign(cols$cov, ncol(d$x))
     design <- cbind(base, stats::model.matrix(~cols$batch)[, -1L, drop = FALSE])
+    if (qr(design)$rank < ncol(design)) stop("Some protected covariates say the same thing. Leave one of them out.")
     keep <- rowSums(d$x) > 0
     y <- edgeR::calcNormFactors(edgeR::DGEList(d$x[keep, , drop = FALSE]))
     test <- edgeR::glmQLFTest(edgeR::glmQLFit(y, design), coef = seq(ncol(base) + 1L, ncol(design)))$table
@@ -333,16 +335,26 @@ qcMetrics <- function(x, colData = NULL, reference = "reference", assay = 1L) {
     c(F = t[1L, "F"], p_value = t[1L, "Pr(>F)"])
 }
 
-# Shares per feature. Categorical columns are random effects and numeric ones fixed effects.
+# Shares per feature. Categorical columns are random effects and numeric ones fixed effects. Every feature is fitted from
+# scratch: fitExtractVarPartModel() starts from an earlier fit, which can leave a share at zero.
 .varPart <- function(y, batch, cov) {
     .need("variancePartition")
-    info <- data.frame(batch = batch, cov, check.names = FALSE)
-    if (!is.null(cov)) names(info)[-1L] <- names(cov)
-    term <- sprintf("`%s`", names(info))
+    .need("lme4")
+    info <- c(list(batch), as.list(cov))
+    names(info) <- paste0("t", seq_along(info))
     text <- !vapply(info, is.numeric, logical(1))
-    term[text] <- sprintf("(1|%s)", term[text])
-    rownames(info) <- rownames(y) <- paste0("s", seq_len(nrow(y)))
-    v <- suppressWarnings(variancePartition::fitExtractVarPartModel(t(y), stats::reformulate(term), info,
-        BPPARAM = BiocParallel::SerialParam()))
-    data.frame(v, row.names = colnames(y))
+    term <- ifelse(text, sprintf("(1|%s)", names(info)), names(info))
+    model <- stats::reformulate(term, "value")
+    info[!text] <- lapply(info[!text], function(v) as.vector(scale(v)))
+    data <- data.frame(info)
+    v <- vapply(seq_len(ncol(y)), function(j) {
+        if (max(y[, j]) == min(y[, j])) return(rep(NA_real_, length(info) + 1L))
+        data$value <- as.vector(scale(y[, j]))
+        fit <- suppressWarnings(suppressMessages(lme4::lmer(model, data, REML = FALSE,
+            control = lme4::lmerControl(calc.derivs = FALSE, check.conv.singular = "ignore"))))
+        variancePartition::calcVarPart(fit)[c(names(info), "Residuals")]
+    }, numeric(length(info) + 1L))
+    # A protected column may itself be called batch.
+    out <- c(if ("batch" %in% names(cov)) "batch_tested" else "batch", names(cov), "Residuals")
+    data.frame(matrix(t(v), ncol(y), dimnames = list(colnames(y), out)), check.names = FALSE)
 }

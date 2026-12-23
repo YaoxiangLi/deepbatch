@@ -1,39 +1,44 @@
-# deepbatch (R)
+# deepbatch
 
-Detect, correct and report batch effects in omics data, with one interface for
-any feature-by-sample matrix on an analysis scale such as log2.
+Find and remove batch effects in any kind of omics data, look at them, and write
+a report. There is a Python package of the same name with the same methods, and
+tests hold both to the same numbers.
+
+```r
+BiocManager::install("deepbatch")
+```
 
 ```r
 library(deepbatch)
 set.seed(1)
-se <- syntheticOmics()                      # or your own SummarizedExperiment
-detectBatch(se, protected = "group")
-se <- correctBatch(se, protected = "group")
+se <- syntheticOmics()                              # or your own SummarizedExperiment
+detectBatch(se, protected = "group")                # is there a batch effect?
+se <- correctBatch(se, protected = "group")         # remove it, keep the group differences
 plotBatchPCA(se)
-batchReport(se, "report.html", protected = "group")
+batchReport(se, "report.html", protected = "group") # all of it in one file
 ```
 
-Plots return `ggplot` objects; see `?batchPlots` and `?moreBatchPlots`:
+`protected` names the biology to keep. If batch and biology cannot be separated,
+`correctBatch()` stops and says so.
 
-```r
-plotBatchHeatmap(se, protected = "group")
-plotBatchEmbedding(se)                      # UMAP, t-SNE or PCoA
-plotControlChart(se)                        # needs run order and shared QC samples
-```
+No code? `batchApp()` opens an app that goes from files to report, and writes an
+R script of what you did.
 
-From raw data, start with the preset for your field:
+| I want to | Look at |
+|---|---|
+| read my files | `?readers`, `?readCounts`, `?read10x`, `?fromObject` |
+| prepare raw data | `?prepareOmics`, with presets for ten kinds of data |
+| know which method fits | `?suggestMethods`, `?listMethods` |
+| compare methods on my data | `?compareMethods` |
+| work with counts or single cells | `?correctCounts`, `?integrateCells` |
+| find odd samples or gaps | `?outlierSamples`, `?missingByBatch` |
+| make figures | `?batchPlots`, `?moreBatchPlots`, `?extraBatchPlots` |
+| plan a study | `?planBatches`, `?designEfficiency` |
 
-```r
-se <- readMaxQuant("proteinGroups.txt")     # also readDiann(), readMsdial(), readOmicsTable()
-colData(se)$batch <- batch
-se <- prepareOmics(se, dataType = "proteomics")
-cells <- prepareOmics(counts, meta, "scrna")  # or "scatac"
-embedding <- integrateCells(cells)
-adjusted <- correctCounts(counts, meta)       # ComBat-seq or RUVSeq
-```
+The vignettes hold a general introduction and tutorials for proteomics and
+metabolomics on public data.
 
-`listMethods(available = TRUE)` lists what runs today; the full list also shows
-methods that are not available in R, marked "absent". The Python package shares
-the same method list, and tests hold both packages to the same numerical results.
+Corrected values suit plots, clustering and prediction. To test which features
+differ between groups, keep the original data and put batch in the model.
 
 Licence: Artistic-2.0.

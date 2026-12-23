@@ -114,7 +114,8 @@ plotBatchVariance <- function(x, colData = NULL, batch = "batch", protected = ch
         ggplot2::facet_wrap(~set) +
         ggplot2::scale_x_continuous(labels = function(v) paste0(round(100 * v), "%"),
             expand = ggplot2::expansion(c(0, 0.2))) +
-        ggplot2::labs(x = "Variation explained, one factor at a time", y = NULL) + .theme()
+        ggplot2::labs(x = "Variation explained, one factor at a time", y = NULL) + .theme() +
+        ggplot2::theme(panel.spacing.x = ggplot2::unit(1.5, "lines"))
 }
 
 #' @rdname batchPlots
@@ -240,7 +241,7 @@ plotRunOrder <- function(x, colData = NULL, feature = NULL, batch = "batch", ord
     b <- .columns(d$meta, batch, character())$batch
     if (is.null(feature)) feature <- rownames(d$x)[which.max(.featureF(t(d$x), b, NULL)$partial_r2)]
     if (!feature %in% rownames(d$x)) stop("Unknown feature '", feature, "'.")
-    ref <- if (reference %in% names(d$meta)) .flags(d$meta, reference) else rep(FALSE, length(b))
+    ref <- .marked(d$meta, reference) %||% rep(FALSE, length(b))
     o <- data.frame(order = d$meta[[order]], value = d$x[feature, ], batch = b,
         type = factor(ifelse(ref, "Reference / QC", "Study samples"), c("Study samples", "Reference / QC")))
     ggplot2::ggplot(o[order(ref), ], ggplot2::aes(.data$order, .data$value, colour = .data$type, shape = .data$type)) +

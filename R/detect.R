@@ -307,7 +307,7 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
     run <- function(m) {
         if (m == "variancePartition") {
             features[[m]] <<- .varPart(y, b, cov)
-            return(colMeans(features[[m]]))
+            return(colMeans(features[[m]], na.rm = TRUE))
         }
         if (m == "icc") {
             features$icc <<- .icc(y, need(sample, m))

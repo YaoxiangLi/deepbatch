@@ -44,7 +44,8 @@ returns a corrected matrix.}
 
 \item{title}{Report title.}
 
-\item{raw}{Optional matrix of the measured values before imputation, for a map of missing values.}
+\item{raw}{Optional matrix of the measured values before imputation, for a map of missing values. Zeros that mean missing
+must be \code{NA}.}
 
 \item{...}{Settings of the chosen method, such as \code{controls} and \code{k} for
 "ruvg" or \code{trees} for "serrf". \code{\link[=listMethods]{listMethods()}} shows them.}

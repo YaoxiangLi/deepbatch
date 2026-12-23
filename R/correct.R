@@ -178,8 +178,14 @@
     t(limma::removeBatchEffect(s$x, batch = s$batch, design = .covDesign(s$cov, nrow(s$y))))
 })
 .corrections$combat <- .method("Empirical Bayes location and scale (ComBat, sva)",
-    function(s, referenceBatch = NULL, meanOnly = FALSE, parametric = TRUE)
-        t(.combat(s$x, s$batch, s$cov, referenceBatch, meanOnly, parametric)))
+    function(s, referenceBatch = NULL, meanOnly = FALSE, parametric = TRUE) {
+        out <- t(.combat(s$x, s$batch, s$cov, referenceBatch, meanOnly, parametric))
+        left <- sum(colSums(out != s$y) == 0 & apply(s$y, 2L, function(v) max(v) > min(v)))
+        if (!left) return(out)
+        .noted(out, "ComBat left", left, "of", ncol(out), "features as they were, because each has the same value in",
+            "all samples of some batch, and their batch effect stays. Leave out features that are rarely detected, or",
+            "use 'limma', which corrects them too.")
+    })
 .corrections$ratio <- .method("Offsets from a shared reference material in every batch", function(s)
     .noted(.apply(s$y, s$batch, .refOffsets(s$y, s$batch, .refs(s, "ratio"))),
         "The offsets come from the reference samples, so their agreement looks better than it is."))
@@ -229,7 +235,7 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 }
 
 .choose <- function(s) {
-    ref <- if (s$reference %in% names(s$meta)) .flags(s$meta, s$reference)
+    ref <- .marked(s$meta, s$reference)
     if (s$design$status == "confounded") {
         if (!is.null(ref) && min(tapply(ref, s$batch, sum)) >= 2L) return(list(method = "ratio",
             reason = "Batch and biology are confounded, but every batch has shared reference samples."))
@@ -254,7 +260,8 @@ shrunkenOffsets <- function(x, colData = NULL, batch = "batch", protected = char
 # Shared QC samples with enough run orders in every batch to follow drift.
 .canFollowDrift <- function(s) {
     v <- s$meta[[s$order]]
-    s$reference %in% names(s$meta) && is.numeric(v) && min(tapply(ifelse(.flags(s$meta, s$reference), v, NA), s$batch,
+    ref <- .marked(s$meta, s$reference)
+    !is.null(ref) && is.numeric(v) && min(tapply(ifelse(ref, v, NA), s$batch,
         function(w) length(unique(w[!is.na(w)])))) >= 4L
 }
 

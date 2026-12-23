@@ -15,11 +15,11 @@ Depends: R (>= 4.5.0)
 Imports: ggplot2, grDevices, grid, jsonlite, limma, methods, S4Vectors, stats,
     SummarizedExperiment, sva, tools, utils
 Suggests: batchCorr, batchelor, BEclear, Biobase, BiocParallel, BiocStyle,
-    bslib,
-    edgeR, flowCore, Harman, harmony, knitr, kohonen, Matrix, MMUPHin,
-    MultiAssayExperiment, phyloseq, plotly, PLSDAbatch, pmp, proBatch,
-    quantreg, ranger, readxl, rhdf5, rliger, rmarkdown, Rtsne, RUVSeq,
-    scMerge, Seurat, SeuratObject, shiny, Signac, SingleCellExperiment, testthat (>= 3.0.0), TIGERr, uwot,
+    bslib, edgeR, flowCore, Harman, harmony, knitr, kohonen, lme4, Matrix,
+    MMUPHin, MultiAssayExperiment, phyloseq, plotly, PLSDAbatch, pmp,
+    proBatch, quantreg, ranger, readxl, rhdf5, rliger, rmarkdown, Rtsne,
+    RUVSeq, scMerge, Seurat, SeuratObject, shiny, Signac,
+    SingleCellExperiment, testthat (>= 3.0.0), TIGERr, uwot,
     variancePartition, vegan
 VignetteBuilder: knitr
 biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,

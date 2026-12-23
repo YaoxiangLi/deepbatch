@@ -74,7 +74,7 @@
 #' table(plan$batch, plan$group)
 #' @export
 planBatches <- function(samples, size = NULL, batches = NULL, balance = character(), subject = NULL, qcEvery = 0L) {
-    samples <- as.data.frame(samples)
+    samples <- as.data.frame(samples, optional = TRUE)
     lost <- setdiff(c(balance, subject), names(samples))
     if (length(lost)) stop("Columns not found in the table: ", toString(lost), ".")
     taken <- intersect(c("batch", "position", "order", "reference"), names(samples))
@@ -92,7 +92,7 @@ planBatches <- function(samples, size = NULL, batches = NULL, balance = characte
         most <- max(which(fits))
         k <- ceiling(n / most)
     }
-    unit <- if (is.null(subject)) seq_len(n) else match(samples[[subject]], unique(samples[[subject]]))
+    unit <- if (is.null(subject)) seq_len(n) else .ownSets(samples[[subject]])
     units <- unname(rowsum(.balanceMarks(samples, balance), unit))
     if (max(units[, 1L]) > most) stop("One subject has more samples than fit in a batch.")
     if (!is.null(batches) && k > nrow(units)) stop("There are fewer subjects than batches.")
@@ -124,14 +124,19 @@ planBatches <- function(samples, size = NULL, batches = NULL, balance = characte
 
 # Variance factor of each group comparison without and with batch in the model, and the residual df.
 .comparisons <- function(meta, batch, group, protected) {
-    meta <- as.data.frame(meta)
+    meta <- as.data.frame(meta, optional = TRUE)
     lost <- setdiff(c(batch, group, protected), names(meta))
     if (length(lost)) stop("Columns not found in the sample data: ", toString(lost), ".")
-    if (is.logical(meta$reference)) meta <- meta[!meta$reference, , drop = FALSE]
+    shared <- .marked(meta)
+    if (!is.null(shared)) meta <- meta[!shared, , drop = FALSE]
     if (anyNA(meta[c(batch, group, protected)])) stop("Batch and group columns have missing values.")
     g <- meta[[group]]
+    # Columns with mean 0 and spread 1, so that large numbers do not hide small ones.
+    spread <- function(v) if (max(v) > min(v)) stats::sd(v) else 1
+    unit <- 1
     if (is.numeric(g)) {
-        marks <- cbind(as.numeric(g))
+        unit <- spread(g)
+        marks <- cbind((g - mean(g)) / unit)
         pairs <- stats::setNames(list(1), paste0(group, ", per unit"))
     } else {
         levels <- as.character(unique(g))
@@ -148,6 +153,7 @@ planBatches <- function(samples, size = NULL, batches = NULL, balance = characte
         cov
     }
     other <- .covDesign(cov, nrow(meta))
+    other[, -1L] <- apply(other[, -1L, drop = FALSE], 2L, function(v) (v - mean(v)) / spread(v))
     factorOf <- function(base) {
         x <- cbind(marks, base)
         e <- eigen(crossprod(x), symmetric = TRUE)
@@ -156,7 +162,7 @@ planBatches <- function(samples, size = NULL, batches = NULL, balance = characte
         f <- vapply(pairs, function(p) {
             p <- c(p, numeric(ncol(base)))
             part <- crossprod(v, p)
-            if (max(abs(v %*% part - p)) > 1e-6) Inf else sum(part^2 / e$values[use])
+            if (max(abs(v %*% part - p)) > 1e-6) Inf else sum(part^2 / e$values[use]) / unit^2
         }, numeric(1))
         list(f = f, df = nrow(x) - qr(x)$rank)
     }
@@ -207,7 +213,7 @@ groupPower <- function(colData, effect, sd, batch = "batch", group = "group", pr
     f <- unname(v$joint[out$comparison])
     shift <- abs(out$effect) / (sd * sqrt(f))
     out$power <- ifelse(is.infinite(f), 0, ifelse(shift == 0, alpha,
-        stats::pt(cut, v$df, shift, lower.tail = FALSE) + stats::pt(-cut, v$df, shift)))
+        pmin(1, stats::pt(cut, v$df, shift, lower.tail = FALSE) + stats::pt(-cut, v$df, shift))))
     out
 }
 
@@ -228,7 +234,7 @@ plotLayout <- function(plan, by = NULL, columns = 12L) {
     if (is.null(by)) by <- setdiff(names(plan), c("batch", "position", "order", "reference"))[1L]
     lost <- setdiff(c(by, "batch", "position"), names(plan))
     if (length(lost)) stop("Columns not found in the plan: ", toString(lost), ".")
-    qc <- if (is.null(plan$reference)) rep(FALSE, nrow(plan)) else plan$reference
+    qc <- .marked(plan) %||% rep(FALSE, nrow(plan))
     v <- plan[[by]]
     number <- is.numeric(v) && length(unique(v[!qc])) > 8L
     if (!number) v <- factor(v, unique(v[!qc]))

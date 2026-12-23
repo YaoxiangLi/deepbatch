@@ -41,7 +41,7 @@
     hit <- grepl(pattern, names(meta), ignore.case = TRUE) & vapply(meta, fits, logical(1))
     if (any(hit)) names(meta)[which(hit)[1L]] else ""
 }
-.isFlag <- function(v) is.logical(v) || all(toupper(v) %in% c("TRUE", "FALSE", NA))
+.isFlag <- function(v) !anyNA(.readFlags(v))
 
 # Methods that need no more than what the user has named, and whose package is installed.
 .appMethods <- function(set) {
@@ -67,17 +67,20 @@
     call <- function(f, ...) paste0(f, "(", paste(c("x", "samples", ...), collapse = ", "), ")")
     c("library(deepbatch)", "", .reading(set),
         sprintf("ready <- prepareOmics(se, dataType = %s, batch = %s)", deparse1(set$type), deparse1(set$batch)),
-        "x <- SummarizedExperiment::assay(ready)",
-        "samples <- as.data.frame(SummarizedExperiment::colData(ready))",
         if (length(set$ignored)) c("# These columns were not chosen in the app.",
-            sprintf("samples[%s] <- NULL", deparse1(set$ignored))),
+            sprintf("SummarizedExperiment::colData(ready)[%s] <- NULL", deparse1(set$ignored))),
+        "x <- SummarizedExperiment::assay(ready)",
+        "samples <- as.data.frame(SummarizedExperiment::colData(ready), optional = TRUE)",
+        "raw <- SummarizedExperiment::assay(se)",
+        if (set$type %in% c("proteomics", "metabolomics")) "raw[raw <= 0] <- NA  # Zeros mean missing.",
         "", "# Is there a batch effect?", sprintf("set.seed(%d)", set$seed),
         paste("print(", call("detectBatch", extra), ")", sep = ""),
         if (!is.null(set$method)) c("", "# Remove it", sprintf("set.seed(%d)", set$seed),
             paste("result <-", call("correctBatch", sprintf("method = %s", deparse1(set$method)), extra, names)),
             "result$warnings", "write.csv(result$corrected, \"corrected.csv\")",
             "", sprintf("set.seed(%d)", set$seed),
-            call("batchReport", "file = \"report.html\"", sprintf("method = %s", deparse1(set$method)), extra, names)),
+            sub("(x, samples", "(ready", fixed = TRUE, call("batchReport", "file = \"report.html\"",
+                sprintf("method = %s", deparse1(set$method)), extra, names, "raw = raw"))),
         "", "sessionInfo()")
 }
 
@@ -150,13 +153,13 @@
         shiny::validate(conditionMessage(e))
     })
     quiet <- function(expr) withCallingHandlers(expr, warning = function(w) invokeRestart("muffleWarning"))
-    seeded <- function(expr) .keepRandom({
-        set.seed(seed())
+    seeded <- function(expr, with = seed()) .keepRandom({
+        set.seed(with)
         expr
     })
     seed <- shiny::reactive({
-        v <- input$seed
-        if (is.null(v) || is.na(v)) 1L else as.integer(v)
+        v <- suppressWarnings(as.integer(input$seed))
+        if (length(v) != 1L || is.na(v)) 1L else v
     })
     loaded <- shiny::reactive({
         if (identical(input$source, "example")) return(.keepRandom({
@@ -176,7 +179,8 @@
     # Unpacked here, because an S4 function called on a failed reactive hides the message and ends the session.
     study <- shiny::reactive({
         se <- loaded()
-        list(se = se, raw = SummarizedExperiment::assay(se), meta = as.data.frame(SummarizedExperiment::colData(se)))
+        list(se = se, raw = SummarizedExperiment::assay(se), meta = as.data.frame(SummarizedExperiment::colData(se),
+            optional = TRUE))
     })
     shiny::observeEvent(study(), {
         m <- study()$meta
@@ -191,7 +195,8 @@
         shiny::updateSelectInput(session, "order", choices = c("None" = "", numbers), selected = .guess(m,
             "order|injection", is.numeric))
     })
-    set <- shiny::reactive({
+    # The choices of step 1. The seed is kept apart, so that a new seed does not reset the later steps.
+    choice <- shiny::reactive({
         m <- names(study()$meta)
         shiny::validate(shiny::need(input$batch %in% m, "Choose the batch column in step 1."))
         some <- function(v) if (!is.null(v) && v %in% m) v
@@ -199,19 +204,21 @@
         out <- list(example = example, table = if (!example) input$table$name,
             samples = if (!example) input$samples$name, rows = identical(input$layout, "rows"), type = input$type,
             batch = input$batch, protected = setdiff(intersect(input$protected, m), input$batch),
-            reference = some(input$reference), order = some(input$order), seed = seed())
+            reference = some(input$reference), order = some(input$order))
         # Functions look for columns with these names, so a column that was not chosen must go.
         out$ignored <- intersect(setdiff(c("reference", "order"), c(out$batch, out$protected, out$reference, out$order)), m)
         out
     })
+    set <- shiny::reactive(c(choice(), list(seed = seed())))
     ready <- shiny::reactive({
-        s <- set()
+        s <- choice()
         study()
         se <- friendly(quiet(prepareOmics(study()$se, dataType = s$type, batch = s$batch)))
-        m <- as.data.frame(SummarizedExperiment::colData(se))
-        m[s$ignored] <- NULL
+        if (length(s$ignored)) SummarizedExperiment::colData(se)[s$ignored] <- NULL
+        m <- as.data.frame(SummarizedExperiment::colData(se), optional = TRUE)
         raw <- study()$raw
-        list(x = SummarizedExperiment::assay(se), meta = m, steps = S4Vectors::metadata(se)$steps,
+        if (s$type %in% c("proteomics", "metabolomics")) raw[raw <= 0] <- NA  # Zeros mean missing.
+        list(se = se, x = SummarizedExperiment::assay(se), meta = m, steps = S4Vectors::metadata(se)$steps,
             raw = if (anyNA(raw)) raw[, rownames(m), drop = FALSE])
     })
     found <- shiny::reactive({
@@ -225,15 +232,17 @@
         friendly(quiet(suggestMethods(ready()$meta, s$type, s$batch, s$protected, s$reference %||% "reference",
             s$order %||% "order")))
     })
-    shiny::observeEvent(set(), {
-        shiny::updateSelectInput(session, "method", choices = c("Choose for me" = "auto", .appMethods(set())),
+    shiny::observeEvent(choice(), {
+        shiny::updateSelectInput(session, "method", choices = c("Choose for me" = "auto", .appMethods(choice())),
             selected = "auto")
-        shiny::updateSelectInput(session, "by", choices = names(ready()$meta), selected = set()$batch)
+        shiny::updateSelectInput(session, "by", choices = names(ready()$meta), selected = choice()$batch)
     })
     # What was corrected, together with the settings at that moment. Any change in step 1 clears it.
     result <- shiny::reactiveVal(NULL)
     scores <- shiny::reactiveVal(NULL)
-    shiny::observeEvent(list(study(), input$type, input$batch, input$protected, input$reference, input$order), {
+    # The inputs themselves are watched, because the data may fail to load.
+    shiny::observeEvent(list(input$source, input$table, input$samples, input$layout, input$type, input$batch,
+        input$protected, input$reference, input$order), {
         result(NULL)
         scores(NULL)
     })
@@ -343,8 +352,8 @@
     output$saveReport <- shiny::downloadHandler("report.html", function(file) {
         s <- corrected()$set
         d <- ready()
-        shiny::withProgress(message = "Writing the report", quiet(seeded(batchReport(d$x, file, d$meta, s$batch,
-            s$protected, s$method, s$reference %||% "reference", s$order %||% "order", raw = d$raw))))
+        shiny::withProgress(message = "Writing the report", quiet(seeded(batchReport(d$se, file, NULL, s$batch,
+            s$protected, s$method, s$reference %||% "reference", s$order %||% "order", raw = d$raw), s$seed)))
     })
     script <- shiny::reactive(.appScript(if (is.null(after())) set() else result()$set))
     output$saveScript <- shiny::downloadHandler("analysis.R", function(file) writeLines(script(), file))

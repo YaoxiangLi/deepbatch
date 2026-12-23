@@ -2,12 +2,12 @@
 #' @noRd
 .input <- function(x, colData = NULL, assay = 1L, missing = FALSE) {
     if (methods::is(x, "SummarizedExperiment")) {
-        colData <- as.data.frame(SummarizedExperiment::colData(x))
+        colData <- as.data.frame(SummarizedExperiment::colData(x), optional = TRUE)
         x <- SummarizedExperiment::assay(x, assay)
     }
     if (is.null(colData)) stop("Supply 'colData' with one row per sample.")
     x <- as.matrix(x)
-    colData <- as.data.frame(colData)
+    colData <- as.data.frame(colData, optional = TRUE)
     if (!is.numeric(x) || !length(x)) stop("Supply a nonempty numeric matrix.")
     if (any(if (missing) is.infinite(x) else !is.finite(x)))
         stop("Check for missing or infinite measurements; impute or filter first.")
@@ -22,10 +22,31 @@
     list(x = x, meta = colData)
 }
 
+.readFlags <- function(v) {
+    if (is.numeric(v) || is.logical(v)) return(as.logical(ifelse(v %in% 0:1, v, NA)))
+    v <- toupper(as.character(v))
+    as.logical(ifelse(v %in% c("1", "1.0"), "TRUE", ifelse(v %in% c("0", "0.0"), "FALSE", v)))
+}
+
+# The flags, or NULL without such a column. A `reference` column about something else, such as a genome, counts as none.
+.marked <- function(meta, name = "reference") {
+    if (!name %in% names(meta) || (name == "reference" && all(is.na(.readFlags(meta[[name]]))))) return(NULL)
+    .flags(meta, name)
+}
+
+# Number of the set of each sample. A sample with a missing or blank value is a set of its own.
+.ownSets <- function(v) {
+    v <- trimws(as.character(v))
+    sets <- match(v, unique(v))
+    alone <- is.na(v) | !nzchar(v)
+    sets[alone] <- length(v) + seq_len(sum(alone))
+    match(sets, unique(sets))
+}
+
 # A logical column, which may also hold 1/0 or the words as text.
 .flags <- function(meta, name) {
     v <- meta[[name]]
-    out <- if (is.numeric(v) || is.logical(v)) as.logical(v) else as.logical(toupper(as.character(v)))
+    out <- .readFlags(v)
     if (anyNA(out)) stop("Column '", name, "' must hold TRUE or FALSE for every sample.")
     out
 }
@@ -74,7 +95,7 @@
 #' checkDesign(meta, "batch", "group")$status
 #' @export
 checkDesign <- function(colData, batch = "batch", protected = character()) {
-    cols <- .columns(as.data.frame(colData), batch, protected)
+    cols <- .columns(as.data.frame(colData, optional = TRUE), batch, protected)
     b <- cols$batch
     msg <- character()
     status <- "balanced"

@@ -411,7 +411,8 @@ plotInteractive <- function(x, colData = NULL, by = "batch", dimensions = 2L, co
     .need("plotly")
     if (!dimensions %in% 2:3) stop("'dimensions' must be 2 or 3.")
     if (is.null(embedding)) p <- .pair(x, colData, assay, corrected) else {
-        p <- list(meta = as.data.frame(if (is.null(colData)) SummarizedExperiment::colData(x) else colData),
+        p <- list(meta = as.data.frame(if (is.null(colData)) SummarizedExperiment::colData(x) else colData,
+            optional = TRUE),
             sets = if (is.list(embedding) && !is.data.frame(embedding)) embedding else list(Map = embedding))
         if (is.null(names(p$sets))) names(p$sets) <- c("Before correction", "After correction")[seq_along(p$sets)]
     }

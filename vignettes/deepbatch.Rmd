@@ -10,7 +10,7 @@ vignette: >
 # Why use deepbatch
 
 Many Bioconductor packages correct batch effects, usually for one data type and
-one method. `deepbatch` puts detection, a study-design check, correction,
+one method, such as `sva`, `limma`, `RUVSeq`, `batchelor` or `pmp`. `deepbatch` puts detection, a study-design check, correction,
 held-out comparison and reporting behind one interface, so that the same steps
 apply to any feature-by-sample matrix on an analysis scale such as log2.
 
@@ -99,14 +99,47 @@ phyloseq and other objects. Use `correctCounts()` when a tool needs counts, and
 
 # Choosing a method
 
-`listMethods()` shows what each method needs and whether it runs today.
+`suggestMethods()` reads the sample table, leaves out what cannot run, and gives
+the reason for each method.
+
+```{r suggest}
+suggestMethods(se, "proteomics", protected = "group")[c("id", "reason")]
+```
+
+`listMethods()` shows all methods, what each one needs and when to avoid it.
 
 ```{r methods}
-listMethods("correct", available = TRUE)[c("id", "title", "needs", "note")]
+nrow(listMethods("correct"))
+listMethods("correct", available = TRUE)[1:5, c("id", "use_when")]
+```
+
+# Before the first measurement
+
+The best correction is a good design. `planBatches()` spreads the groups over the
+batches and puts the samples in a random order, with QC samples in between.
+`designEfficiency()` tells how much information about the groups is left once
+batch is in the model.
+
+```{r plan}
+samples <- data.frame(group = rep(c("case", "control"), 20), sex = rep(c("f", "f", "m", "m"), 10))
+plan <- planBatches(samples, batches = 4, balance = c("group", "sex"), qcEvery = 5)
+designEfficiency(plan)
+plotLayout(plan)
+```
+
+# Without code
+
+`batchApp()` opens an app that goes from files to report. It also writes an R
+script that repeats what you did.
+
+```{r app, eval = FALSE}
+batchApp()
 ```
 
 Corrected values suit plots, clustering and prediction. For differential
 testing, keep the original data and include batch in the model.
+
+The other vignettes work through public proteomics and metabolomics data.
 
 # Session information
 

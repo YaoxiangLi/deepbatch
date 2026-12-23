@@ -122,7 +122,7 @@ integrateCells <- function(x, colData = NULL, method = "harmony", batch = "batch
     method <- match.arg(method, names(.integrations))
     se <- methods::is(x, "SummarizedExperiment")
     if (se) colData <- SummarizedExperiment::colData(x)
-    b <- .columns(as.data.frame(colData), batch, character())$batch
+    b <- .columns(as.data.frame(colData, optional = TRUE), batch, character())$batch
     out <- .run(.integrations, method, list(x = x, se = se, batch = b, components = components), ...)
     if (nrow(out) >= 30L) {
         best <- 1 / sum((table(b) / length(b))^2)

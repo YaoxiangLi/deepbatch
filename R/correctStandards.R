@@ -37,13 +37,13 @@
         if (is.null(s$cov)) stop("'ccmn' needs protected covariates, so that biology is not mistaken for variation of ",
             "the standards.")
         model <- qr(.covDesign(s$cov, nrow(s$y)))
-        most <- min(nrow(s$y) - model$rank - 1L, ncol(k$z))
-        if (components != round(components) || components < 1 || components > most)
-            stop("'components' must be a whole number between 1 and ", most, " for this study.")
         spread <- apply(k$z, 2L, stats::sd)
         if (any(spread == 0)) stop("An internal standard has the same value in all samples. Remove it from 'standards'.")
-        z <- qr.resid(model, sweep(.center(k$z), 2L, spread, "/"))
-        u <- svd(z, components, 0L)$u
+        z <- svd(qr.resid(model, sweep(.center(k$z), 2L, spread, "/")), nv = 0L)
+        most <- min(nrow(s$y) - model$rank - 1L, sum(z$d > 1e-8 * sqrt(length(k$z))))
+        if (components != round(components) || components < 1 || components > most)
+            stop("'components' must be a whole number between 1 and ", most, " for this study.")
+        u <- z$u[, seq_len(components), drop = FALSE]
         y <- s$y[, k$rest, drop = FALSE]
         .beside(s, k, y - u %*% crossprod(u, .center(y)))
     })
