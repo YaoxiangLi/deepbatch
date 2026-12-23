@@ -1,0 +1,26 @@
+# The main branch holds only the package, as Bioconductor asks. This branch checks it: push here to start.
+name: check
+on:
+  push:
+    branches: [checks]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:devel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: deepbatch
+      - name: Install dependencies
+        run: |
+          Rscript -e 'install.packages("remotes")' -e 'BiocManager::install(c("BiocCheck", "rcmdcheck", remotes::local_package_deps("deepbatch", dependencies = TRUE)), ask = FALSE, update = FALSE)'
+      - name: R CMD check
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: "false"
+        run: Rscript -e 'rcmdcheck::rcmdcheck("deepbatch", args = "--no-manual", error_on = "warning")'
+      - name: BiocCheck
+        if: always()
+        run: R CMD build deepbatch && Rscript -e 'BiocCheck::BiocCheck(dir(pattern = "tar.gz$"), `new-package` = TRUE)'
