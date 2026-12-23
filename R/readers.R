@@ -240,6 +240,9 @@ NULL
 readOmicsTable <- function(path, metadata = NULL, samples = c("columns", "rows"), idColumn = 1L, sheet = 1L) {
     samples <- match.arg(samples)
     d <- .load(path, sheet = sheet)
+    # write.csv() leaves the name of the first column empty.
+    blank <- which(is.na(names(d)) | !nzchar(names(d)))
+    names(d)[blank] <- paste0("column", blank)
     if (is.numeric(idColumn)) idColumn <- names(d)[idColumn]
     .checkColumns(d, idColumn)
     id <- d[[idColumn]]

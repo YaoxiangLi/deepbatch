@@ -9,7 +9,7 @@
     if (q0$rank < ncol(base) || q1$rank < ncol(base) + ncol(z))
         stop("Design is rank deficient; check confounding and redundant covariates.")
     df <- nrow(y) - q1$rank
-    if (df < 1L) stop("Insufficient residual degrees of freedom.")
+    if (df < 1L) stop("Insufficient residual degrees of freedom: too few samples for this many batches and groups.")
     y <- .center(y)
     rss0 <- colSums(qr.resid(q0, y)^2)
     rss1 <- colSums(qr.resid(q1, y)^2)
@@ -57,7 +57,7 @@
         stop("No stratum contains two batches, so labels cannot be exchanged.")
     q <- nlevels(batch) - 1L
     df <- n - length(spans) - q
-    if (df < 1L) stop("Insufficient residual degrees of freedom.")
+    if (df < 1L) stop("Insufficient residual degrees of freedom: too few samples for this many batches and groups.")
     within <- function(m) {
         for (i in spans) m[i, ] <- .center(m[i, , drop = FALSE])
         m

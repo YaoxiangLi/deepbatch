@@ -58,7 +58,7 @@
     q <- qr(x)
     if (q$rank < ncol(x)) stop("Design is rank deficient; check confounding and redundant covariates.")
     df <- nrow(y) - ncol(x)
-    if (df < 1L) stop("Insufficient residual degrees of freedom.")
+    if (df < 1L) stop("Insufficient residual degrees of freedom: too few samples for this many batches and groups.")
     j <- ncol(base) + seq_len(ncol(z))
     off <- rbind(0, qr.coef(q, y)[j, , drop = FALSE])
     w <- as.vector(table(batch)) / nrow(y)

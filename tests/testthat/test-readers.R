@@ -302,3 +302,13 @@ test_that("h5ad files convert", {
     expect_equal(raw(fromObject(ex("cells.h5ad"), layer = "scaled")), x)
     expect_error(fromObject(ex("cells.h5ad"), layer = "counts"), "Choose layer from: scaled")
 })
+
+test_that("a table written by write.csv() can be read again", {
+    m <- matrix(c(1.5, 2, 3, 4), 2, dimnames = list(c("g1", "g2"), c("a", "b")))
+    files <- c(tempfile(fileext = ".csv"), tempfile(fileext = ".csv"))
+    write.csv(m, files[1])
+    write.csv(data.frame(batch = 1:2, row.names = c("b", "a")), files[2])
+    se <- readOmicsTable(files[1], files[2])
+    expect_equal(SummarizedExperiment::assay(se), m)
+    expect_identical(se$batch, 2:1)
+})
