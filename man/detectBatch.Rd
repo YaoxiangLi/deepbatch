@@ -28,7 +28,8 @@ detectBatch(
 \item{protected}{Names of covariates whose effects must be kept.}
 
 \item{methods}{Method ids, "all", or NULL for the default set. See
-\code{\link[=listMethods]{listMethods()}}.}
+\code{\link[=listMethods]{listMethods()}}. \code{permdisp} and \code{variancePartition} need the vegan and
+variancePartition packages, and "all" leaves them out.}
 
 \item{permutations}{Number of permutations.}
 

@@ -65,6 +65,13 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         error = fail("No correction was applied."))
     note <- unique(c(note, res$warnings))
     cmp <- tryCatch(compareMethods(d$x, m, batch, protected, reference), error = fail("Method comparison skipped."))
+    # Batches can be too small for this, or a protected covariate continuous.
+    odd <- tryCatch(outlierSamples(d$x, m, batch, protected), error = function(e) NULL)
+    odd <- odd[odd$unusual, ]
+    if (NROW(odd)) note <- c(note, paste0("Unusual within their batch: ",
+        toString(utils::head(sprintf("%s (%s)", rownames(odd), odd$reason), 10L)),
+        if (nrow(odd) > 10L) sprintf(" and %d more", nrow(odd) - 10L),
+        ". Check these samples before correcting; they are still included here."))
     figs <- character()
     add <- function(head, text, plot, width = 8.6, height = 3.6) {
         out <- tryCatch(.img(plot, head, width, height), error = fail(paste0("Figure '", head, "' skipped.")))
@@ -80,6 +87,12 @@ batchReport <- function(x, file, colData = NULL, batch = "batch", protected = ch
         "correction as before."), plotBatchPCA(d$x, m, p, after))
     add("What explains the variation", "Each factor is taken alone, so shares can overlap.",
         plotBatchVariance(d$x, m, batch, few, after), 8.6, 2 + 0.4 * length(few))
+    if (!is.null(raw) && anyNA(raw)) {
+        p <- tryCatch(missingByBatch(raw[, colnames(d$x), drop = FALSE], m, batch,
+            permutations = min(permutations, 199L))$overall[["p_value"]], error = function(e) NA)
+        if (!is.na(p) && p < 0.05) note <- c(note, sprintf(paste("Values are missing more often in some batches",
+            "(permutation p = %.3g). Imputation can turn this into a batch effect."), p))
+    }
     if (!is.null(raw) && anyNA(raw)) add("Missing values", paste("Features that are missing mostly in one batch",
         "can look like a batch effect after imputation."), plotMissing(raw[, colnames(d$x), drop = FALSE], m, batch))
     add("Sample distributions", "Bars show the middle half of each sample's values; thin lines cover 10% to 90%.",

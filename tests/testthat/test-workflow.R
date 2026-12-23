@@ -25,7 +25,8 @@ test_that("the registry agrees with what runs", {
     t <- listMethods(available = TRUE)
     expect_setequal(t$id[t$task == "correct"], c(names(deepbatch:::.corrections),
         names(deepbatch:::.countCorrections), names(deepbatch:::.integrations)))
-    expect_setequal(t$id[t$task == "detect"], deepbatch:::.detectAll)
+    expect_setequal(t$id[t$task == "detect"], c(deepbatch:::.detectAll, deepbatch:::.detectPackages,
+        "qc_metrics", "missing_by_batch", "outlier_samples", "count_batch_tests"))
 })
 
 test_that("options reach the method, and unknown ones are refused", {

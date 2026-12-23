@@ -251,7 +251,9 @@
 
 .detectDefault <- c("adaptive", "variance", "pcr", "dispersion", "silhouette", "feature_f", "feature_scale")
 .detectAll <- c(.detectDefault, "gpca", "kruskal", "energy", "lisi", "knn_rejection", "classifier", "sva_factors",
-    "change_points", "icc", "snr")
+    "change_points", "icc", "snr", "anosim", "mmd", "pvca")
+# These need another package, so "all" leaves them out.
+.detectPackages <- c("permdisp", "variancePartition")
 
 #' Detect batch effects
 #'
@@ -269,7 +271,8 @@
 #' @param batch Name of the batch column.
 #' @param protected Names of covariates whose effects must be kept.
 #' @param methods Method ids, "all", or NULL for the default set. See
-#'   [listMethods()].
+#'   [listMethods()]. `permdisp` and `variancePartition` need the vegan and
+#'   variancePartition packages, and "all" leaves them out.
 #' @param permutations Number of permutations.
 #' @param alpha Level used for the overall call.
 #' @param order Run-order column, used by `change_points`.
@@ -292,7 +295,7 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
     cov <- cols$cov
     if (is.null(methods)) methods <- .detectDefault
     if (identical(methods, "all")) methods <- .detectAll
-    bad <- setdiff(methods, .detectAll)
+    bad <- setdiff(methods, c(.detectAll, .detectPackages))
     if (length(bad)) stop("Unknown detection methods: ", toString(bad), ".")
     features <- list()
     pcs <- NULL
@@ -302,6 +305,10 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
         d$meta[[column]]
     }
     run <- function(m) {
+        if (m == "variancePartition") {
+            features[[m]] <<- .varPart(y, b, cov)
+            return(colMeans(features[[m]]))
+        }
         if (m == "icc") {
             features$icc <<- .icc(y, need(sample, m))
             return(c(median_icc = stats::median(features$icc$icc, na.rm = TRUE)))
@@ -334,9 +341,14 @@ detectBatch <- function(x, colData = NULL, batch = "batch", protected = characte
                 j <- .jumps(y, need(order, m), permutations, alpha)
                 c(jumps = nrow(j), largest_r2 = max(0, j$r2))
             },
+            anosim = .anosim(y, b, permutations),
+            mmd = .mmd(y, b, permutations),
+            pvca = .pvca(y, d$meta, unique(c(batch, protected))),
+            permdisp = .permdisp(y, b, permutations),
             snr = c(decibels = .snr(y, need(sample, m))))
     }
-    free <- c("silhouette", "gpca", "kruskal", "energy", "lisi", "knn_rejection", "feature_scale", "classifier")
+    free <- c("silhouette", "gpca", "kruskal", "energy", "lisi", "knn_rejection", "feature_scale", "classifier",
+        "anosim", "mmd", "permdisp")
     rows <- lapply(methods, function(m) tryCatch({
         v <- run(m)
         data.frame(method = m, metric = names(v), value = unname(v),

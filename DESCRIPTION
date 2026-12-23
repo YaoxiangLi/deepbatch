@@ -18,7 +18,8 @@ Suggests: batchCorr, batchelor, BEclear, Biobase, BiocParallel, BiocStyle,
     edgeR, flowCore, Harman, harmony, knitr, kohonen, Matrix, MMUPHin,
     MultiAssayExperiment, phyloseq, plotly, PLSDAbatch, pmp, proBatch,
     quantreg, ranger, readxl, rhdf5, rliger, rmarkdown, Rtsne, RUVSeq,
-    scMerge, Seurat, SeuratObject, Signac, SingleCellExperiment, testthat (>= 3.0.0), TIGERr, uwot
+    scMerge, Seurat, SeuratObject, Signac, SingleCellExperiment, testthat (>= 3.0.0), TIGERr, uwot,
+    variancePartition, vegan
 VignetteBuilder: knitr
 biocViews: Software, BatchEffect, QualityControl, Normalization, Preprocessing,
     Visualization, RNASeq, SingleCell, ATACSeq, Proteomics, Metabolomics,

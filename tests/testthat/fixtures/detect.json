@@ -158,5 +158,35 @@
   "method": "snr",
   "metric": "decibels",
   "value": 3.856684233782718
+ },
+ {
+  "method": "anosim",
+  "metric": "anosim_r",
+  "value": 0.5551359953703703
+ },
+ {
+  "method": "mmd",
+  "metric": "mmd2",
+  "value": 0.2727747365937417
+ },
+ {
+  "method": "pvca",
+  "metric": "batch",
+  "value": 0.37910017565505005
+ },
+ {
+  "method": "pvca",
+  "metric": "group",
+  "value": 0.4278765708624418
+ },
+ {
+  "method": "pvca",
+  "metric": "batch:group",
+  "value": 0.009227717166730945
+ },
+ {
+  "method": "pvca",
+  "metric": "residual",
+  "value": 0.18379553631577725
  }
 ]
